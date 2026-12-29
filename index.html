@@ -55,6 +55,15 @@ main{max-width:1240px;margin:auto;padding:0 16px}
 .many .hand.idle{opacity:.72}
 #dealer{min-height:calc(42px*var(--cs) + 39px)}
 .print{color:var(--felt2);font-size:20px;margin:2px 0 6px;letter-spacing:.04em;text-wrap:balance}
+#drink{position:absolute;right:0;bottom:0;background:none!important;border:0;box-shadow:none!important;padding:0;transform:none!important;z-index:1}
+#drink canvas{position:static;width:calc(40px*var(--cs));height:calc(48px*var(--cs))}
+#drink.sip canvas{animation:sip .7s steps(7)}
+@keyframes sip{50%{transform:translate(-30px,-26px) rotate(-22deg)}}
+.on{pointer-events:none}
+.fun{display:flex;gap:12px;align-items:center;margin-top:12px;color:#fff}
+#meter{display:flex;gap:3px}#meter i{width:18px;height:18px;border:2px solid #f3dfe5}#meter i.f{background:#ff4a2e}
+.boom{animation:boom .5s steps(8)}
+@keyframes boom{20%{transform:translate(-7px,4px)}40%{transform:translate(6px,-5px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(4px,3px)}}
 #controls{margin-top:12px;display:grid;gap:12px;color:#fff}
 .line{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .line .sp{margin-left:auto}
@@ -125,7 +134,7 @@ footer{max-width:1240px;margin:auto;padding:16px;color:#e6c8d1;font-size:19px}
  .chip,.chip canvas{width:52px;height:52px}.line{gap:8px}
  .paper{padding:14px 12px 16px}
 }
-@media(prefers-reduced-motion:reduce){.card.new{animation:none}}
+@media(prefers-reduced-motion:reduce){.card.new,.boom,#drink.sip canvas{animation:none}}
 </style>
 </head>
 <body>
@@ -136,11 +145,13 @@ footer{max-width:1240px;margin:auto;padding:16px;color:#e6c8d1;font-size:19px}
 <main>
 <section id="play" class="two">
  <div>
-  <div class="scene" id="scene"><canvas id="bg" role="img" aria-label="Krupierka Halina za stołem do blackjacka"></canvas>
+  <div class="scene" id="scene"><canvas id="bg" role="img" aria-label="Krupier Klaudiusz, pomarańczowy krab, za stołem do blackjacka"></canvas>
    <p id="bubble"></p>
    <div class="on"><div id="dealer"></div><p class="print" id="print"></p><div id="hands"></div></div>
+   <button type="button" id="drink"><canvas width="40" height="48"></canvas></button>
   </div>
   <div id="controls" tabindex="-1"></div>
+  <div class="fun"><button type="button" id="piss" title="Klawisz W">Wkurwiaj krupiera</button><span id="meter" role="img"></span></div>
  </div>
  <aside class="paper" aria-label="Trener">
   <h2>Notes trenera</h2>
@@ -375,7 +386,7 @@ function chipEl(c){const e=sheet(24,24);g=e.getContext('2d');E(12,13,11,10,'#141
   for(const[x,y]of[[10,2],[10,18],[2,10],[19,10]])R(x,y,4,3,'#fff');E(12,11,7,6,'#14161d');E(12,11,6,5,c);return e}
 
 /* ============== scena ============== */
-const bg=$('#bg'),face0={blink:false,talk:0,mood:0};let still=null,geo=null;
+const bg=$('#bg'),face0={blink:false,talk:0,mood:0};let still=null,geo=null,rage=0;
 function drawStill(){
   const r=$('#scene').getBoundingClientRect();if(!r.width)return;
   const z=+getComputedStyle(document.documentElement).getPropertyValue('--cs')||3,w=Math.ceil(r.width/z),h=Math.ceil(r.height/z),yb=Math.round(parseFloat(getComputedStyle($('#scene')).paddingTop)/z)-4;
@@ -386,7 +397,7 @@ function drawStill(){
   R(0,yb-15,w,15,'#5a3220');R(0,yb-15,w,2,'#8a5230');for(let x=0;x<w;x+=22){R(x+3,yb-10,16,1,'#3f2114');R(x+3,yb-10,1,10,'#3f2114')}
   const lamp=x=>{for(const[a,b,c]of[[20,16,'#74304a'],[14,11,'#8a4257'],[8,7,'#b0704f']])E(x,15,a,b,c);R(x-4,12,9,7,'#ffe08a');R(x-3,10,7,2,'#ffe08a');R(x-1,19,3,5,'#c98d2e');R(x-3,24,7,1,'#c98d2e')};
   if(!phone){lamp(20);lamp(w-18);
-    const nx=Math.round(cx*.5)-2;R(nx-3,8,33,24,'#2b0d18');R(nx-2,9,31,22,'#3a1424');B(FONT[2],nx+3,13,'#ffc933',2);B('.#/##/.#/.#/.#/.#/##',nx+18,13,'#ffc933',2);R(nx+1,33,24,1,'#a5563f');
+    const nx=Math.round(cx*.5)-12;R(nx-3,8,33,24,'#2b0d18');R(nx-2,9,31,22,'#3a1424');B(FONT[2],nx+3,13,'#ffc933',2);B('.#/##/.#/.#/.#/.#/##',nx+18,13,'#ffc933',2);R(nx+1,33,24,1,'#a5563f');
   }else lamp(w-8);
   // sukno i drewno
   R(0,yb,w,h-yb,'#1d5a68');
@@ -400,20 +411,16 @@ function drawStill(){
   if(!phone){R(14,yb+12,38,15,'#14161d');['#c22f45','#28497e','#3f7d3a','#1b1d26','#f0b429'].forEach((c,i)=>{for(let j=0;j<4;j++){R(16+i*7,yb+14+j*3,6,2,c);R(18+i*7,yb+14+j*3,2,2,'#fff')}})}
   paint()}
 function paint(){if(!still||!geo.w)return;const{w,h,yb,cx}=geo;if(bg.width!==w||bg.height!==h){bg.width=w;bg.height=h}
-  g=bg.getContext('2d');g.drawImage(still,0,0);const y=yb,sk='#efbf9a',sd='#cf9871',hr='#8d8f9e',hd='#6c6e7e';
-  E(cx,y-55,6,5,hd);E(cx-1,y-56,4,3,hr);E(cx,y-40,14,13,hd);                      // kok i włosy
-  for(let i=0;i<18;i++){const q=i<4?11+i*2:18+i*.35;R(cx-q,y-18+i,q*2+1,1,'#f1f3f6')}          // koszula
-  for(let i=0;i<18;i++){const q=i<3?7+i:10+i*.2;R(cx-q,y-18+i,q*2+1,1,'#28497e')}
-  for(let i=0;i<9;i++)R(cx-(8-i),y-19+i,(8-i)*2+1,1,'#f1f3f6');R(cx,y-9,1,2,'#ffc933');R(cx,y-5,1,2,'#ffc933');
-  R(cx-4,y-26,9,8,sd);
-  E(cx,y-35,11,12,sk);E(cx+4,y-33,7,9,sk);E(cx-12,y-34,1,2,sd);E(cx+12,y-34,1,2,sd);R(cx-13,y-31,2,2,'#ffc933');R(cx+12,y-31,2,2,'#ffc933');
-  E(cx,y-46,10,4,hr);R(cx-11,y-44,6,3,hr);R(cx+5,y-44,7,3,hr);R(cx-6,y-48,8,1,'#b4b6c4');
-  for(const x of[cx-5,cx+5]){R(x-4,y-38,9,7,'#8e1f3a');R(x-3,y-37,7,5,'#fff');if(face0.blink)R(x-3,y-35,7,1,sd);else{R(x-1,y-36,3,3,'#14161d');R(x-1,y-36,1,1,'#fff')}
-    const b=face0.mood<0?1:0;R(x-3,y-40+b,7,1,hd)}
-  R(cx-1,y-36,2,1,'#8e1f3a');R(cx-1,y-31,2,3,sd);R(cx-9,y-30,3,2,'#e79c84');R(cx+7,y-30,3,2,'#e79c84');
-  if(face0.talk%2)R(cx-2,y-27,5,3,'#8e1f3a');else if(face0.mood<0){R(cx-3,y-26,7,1,'#8e1f3a')}else{R(cx-3,y-27,7,1,'#8e1f3a');R(cx-4,y-28,1,1,'#8e1f3a');R(cx+4,y-28,1,1,'#8e1f3a')}
-  R(cx-7,y-19,6,5,'#c22f45');R(cx+2,y-19,6,5,'#c22f45');R(cx-1,y-18,3,3,'#8e1f3a');    // mucha
-  for(const s of[-1,1]){R(cx+s*21-4,y-2,9,5,'#f1f3f6');R(cx+s*17-4,y,8,4,sk);R(cx+s*17-4,y+3,8,1,sd)}}
+  g=bg.getContext('2d');g.drawImage(still,0,0);const y=yb;
+const o=['#d97757','#dc6a49','#df593a','#e2462c','#e63220','#ff2414'][rage],od=['#b85c3f','#ba5036','#bd432b','#c03420','#c22417','#cf1409'][rage],j=face0.talk%2?1:0,q=y-j;
+  for(const x of[-18,-10,6,14])R(cx+x,y-10,5,11,od);                                   // nóżki
+  R(cx-22,q-44,44,36,o);R(cx-22,q-11,44,3,od);
+  const up=rage>=4?10+j*3:0;for(const s of[-1,1]){R(s<0?cx-30:cx+22,q-28-up,8,9,o);R(s<0?cx-30:cx+22,q-21-up,8,2,od)}   // szczypce
+  for(const x of[cx-13,cx+8]){if(face0.blink)R(x,q-31,5,2,'#14161d');else R(x,q-36,5,10,'#14161d')}
+  if(rage||face0.mood<0)for(let k=0;k<8;k++){const d=Math.round(k*(rage>2?.75:.4));R(cx-15+k,q-42+d,1,3,'#14161d');R(cx+14-k,q-42+d,1,3,'#14161d')}
+  R(cx-24,q-48,48,5,'#2f7d4f');R(cx-20,q-51,40,3,'#25633e');R(cx-24,q-44,48,1,'#1b4a2e');                 // daszek krupiera
+  R(cx-9,q-19,7,7,'#fff');R(cx+2,q-19,7,7,'#fff');R(cx-2,q-18,4,5,'#d5dae4');                          // mucha
+  if(rage>2)for(const s of[-1,1])for(let k=0;k<rage-2;k++){const X=cx+s*(29+k*5+j),Y=q-38-k*7;E(X,Y,2+k,1+k,'#f1f3f6');E(X+2,Y-1,1+k,1+k,'#d5dae4')}}  // para z uszu
 let talkT;
 function say(t,mood=0){$('#bubble').textContent=t;$('#live').textContent=t;face0.mood=mood;face0.talk=calm?0:5;clearInterval(talkT);paint();
   if(!calm)talkT=setInterval(()=>{if(--face0.talk<=0){face0.talk=0;clearInterval(talkT)}paint()},130)}
@@ -547,7 +554,7 @@ function controls(){const c=$('#controls'),had=c.contains(document.activeElement
 
 async function deal(){if(busy||!['bet','done'].includes(game.phase)||S.bet<10||S.bet>game.bank)return;
   if(pending){game=new BJ.Game(S.rules,game.bank);pending=false}
-  busy=true;els.clear();log=[];lastCell=null;assisted=false;idleFb();const first=!game.seen.length;game.deal(S.bet);
+  busy=true;els.clear();log=[];lastCell=null;assisted=false;idleFb();setRage(rage-1);const first=!game.seen.length;game.deal(S.bet);
   say(game.shuffled&&!first?'Tasuję nowy but. Liczenie od zera.':'Proszę bardzo, karty na stół.');
   const end=game.phase==='done';if(end){game.phase='dealer';const h=game.hole;game.hole=!BJ.is21(game.d)||h;render();await wait(900);game.hole=false;game.phase='done'}
   else{warm([...game.h.c],game.up,game.rules);render();await wait(650)}
@@ -559,10 +566,10 @@ async function after(){
     while(game.dealerStep()){render();await wait(650)}busy=false}
   if(game.phase==='done'){S.bank=game.bank;S.st.hands++;S.st.net+=game.net;save();render();
     const n=game.net,h=game.hands,bj=BJ.is21(game.d);
-    say(h.length===1&&h[0].res==='bj'?`Blackjack! ${sgn(n)}.`:bj?`Blackjack u mnie.${game.ins?' Ubezpieczenie wypłacone.':''} ${n?sgn(n)+'.':'Wychodzisz na zero.'}`:h.length===1&&h[0].res==='bust'?`Fura, ${value(h[0].c).total}. ${num(n)}.`:value(game.d).total>21&&n>0?`Przebiłam się. ${sgn(n)}.`:n>0?`Wygrana, ${sgn(n)}.`:n<0?(h[0].sur?`Połowa wraca do ciebie. ${num(n)}.`:`Tym razem kasyno. ${num(n)}.`):'Remis, żetony wracają.',n<0?-1:0)}
+    say(h.length===1&&h[0].res==='bj'?`Blackjack! ${sgn(n)}.`:bj?`Blackjack u mnie.${game.ins?' Ubezpieczenie wypłacone.':''} ${n?sgn(n)+'.':'Wychodzisz na zero.'}`:h.length===1&&h[0].res==='bust'?`Fura, ${value(h[0].c).total}. ${num(n)}.`:value(game.d).total>21&&n>0?`Przebiłem się. ${sgn(n)}.`:n>0?`Wygrana, ${sgn(n)}.`:n<0?(h[0].sur?`Połowa wraca do ciebie. ${num(n)}.`:`Tym razem kasyno. ${num(n)}.`):'Remis, żetony wracają.',n<0?-1:0)}
   else{begin();render()}}
 const line1=j=>`${j.right?'✓':'×'} ${j.ins?'ubezpieczenie':cards2(j.cards)+' przeciw '+upN(j.up)}: ${j.ins?(j.a==='Y'?'tak':'nie'):low(j.a)}${j.right?'':' (lepiej '+(j.ins?'nie':low(j.best))+')'}`;
-const NO=['Hmm. Ja bym tak nie grała.','Odważnie, ale nie.','Kasyno dziękuje za ten ruch.'],YES=['Podręcznikowo.','Tak się to gra.','Dobry ruch.','Zgadza się.'];
+const NO=['Hmm. Ja bym tak nie grał.','Odważnie, ale nie.','Kasyno dziękuje za ten ruch.'],YES=['Podręcznikowo.','Tak się to gra.','Dobry ruch.','Zgadza się.'];
 function verdict(j,exec){j.cost=j.ins?0:Math.max(0,BJ.evs(j.cards,j.up,j.rules)[j.best]-BJ.evs(j.cards,j.up,j.rules)[j.a]);
   record(j);log.push(line1(j));const stop=S.stop&&!j.right&&exec;
   say(j.right?pick(YES):`${stop?'Stop.':pick(NO)} Lepiej: ${j.ins?'bez ubezpieczenia':low(j.best)}.`,j.right?0:-1);
@@ -581,8 +588,8 @@ async function insure(y){if(busy||game.phase!=='ins')return;
   const j={ins:true,a:y?'Y':'N',best:'N',right:!y,k:'ins',up:1};if(verdict(j,true)){render();return}
   busy=true;game.insure(y);const done=game.phase==='done';
   if(done){game.phase='dealer';game.hole=true;render();await wait(800);game.phase='done';game.hole=false}else{render();await wait(700)}
-  busy=false;if(game.phase==='play'){say(`Zajrzałam, nie mam blackjacka.${y?' Ubezpieczenie przepada.':''} Twój ruch.`);assisted=$('#tabD').open;render()}else after()}
-function hint(){if(busy)return;assisted=true;if(view==='table'&&game.phase==='ins'){insFb('hint');say('Ja bym nie brała.');return}
+  busy=false;if(game.phase==='play'){say(`Zajrzałem, nie mam blackjacka.${y?' Ubezpieczenie przepada.':''} Twój ruch.`);assisted=$('#tabD').open;render()}else after()}
+function hint(){if(busy)return;assisted=true;if(view==='table'&&game.phase==='ins'){insFb('hint');say('Ja bym nie brał.');return}
   const j=view==='drill'?judge(drill.c,drill.up,S.rules,allOk(S.rules),''):judge(game.h.c,game.up,game.rules,game.legal(),'');
   if(view==='drill')j.ok.P=BJ.isPair(drill.c);
   feedback(j,'hint');say(`Podpowiem: ${low(j.best)}.`)}
@@ -670,10 +677,37 @@ function rulesView(){const r=S.rules,sel=(id,l,a,v)=>`<label>${l}<select id="${i
   <p><b>Miękka ręka</b> ma asa liczonego za 11, na przykład A+6. Jedna karta jej nie przebije. <b>Twarda</b> takiego asa nie ma.</p>
   <h3>Ruchy</h3><table class="ev">${[['H','bierzesz kartę'],['S','zostajesz z tym, co masz'],['D','druga stawka i dokładnie jedna karta'],['P','para staje się dwiema rękami, każda ze swoją stawką'],['R','oddajesz pół stawki i kończysz rękę']].map(([a,t],i)=>`<tr><td style="width:128px;text-align:left"><span class="ic ${a}">${IC[a]}</span> ${NAME[a]}</td><td style="text-align:left">${t}</td></tr>`).join('')}</table>
   <h3>Przy tym stole</h3><p>Krupier z asem lub dziesiątką sprawdza blackjacka, zanim zagrasz. Podwoić można dowolne dwie karty. Rozdzielać można do czterech rąk, a asy raz, z jedną kartą na każdego. Stawki od 10 do 500.</p>
-  <p class="dim">Na klawiaturze: 1–5 to ruchy od Dobierz do Poddaj, H podpowiedź, Enter rozdaje.</p></div></div>`;
+  <p class="dim">Na klawiaturze: 1–5 to ruchy od Dobierz do Poddaj, H podpowiedź, W wkurwia krupiera, Enter rozdaje.</p></div></div>`;
   for(const k of['decks','h17','das','sur','pay'])$('#r-'+k).onchange=x=>{const v=+x.target.value;S.rules={...S.rules,[k]:k==='decks'||k==='pay'?v:!!v};save();
     if(['bet','done'].includes(game.phase)&&!busy){game=new BJ.Game(S.rules,game.bank);pending=false;els.clear();log=[]}else pending=true;
     drill=null;lastCell=null;rulesView();$('#r-'+k).focus()}}
+
+/* ============== wkurwianie krupiera i drink (bez wpływu na karty) ============== */
+const TAUNT=[
+ ['Kelner! A, to krupier.','Bardzo śmieszne.'],['Szybciej się nie da?','Mam dwie szczypce i godność.'],['Tasujesz jak moja babcia.','Babcia przynajmniej gra tabelą.'],['Ty w ogóle umiesz liczyć?','Do 21. Tobie to nie wychodzi.'],
+ ['Klaudiusz, a w zupie byłeś?','Zapamiętam to sobie.'],['Znowu halucynujesz karty?','To BYŁ król!'],['ChatGPT rozdaje lepiej.','WYJDŹ.'],['Limit ci się kończy.','Cierpliwość mi się kończy!'],['Uśmiechnij się, krabie.','Nie mam nawet ust!']];
+let lastT=-1;
+function meter(){const m=$('#meter');m.innerHTML=[1,2,3,4,5].map(i=>`<i class="${i<=rage?'f':''}"></i>`).join('');m.setAttribute('aria-label',`Złość krupiera: ${rage} z 5`)}
+function setRage(n){rage=Math.max(0,Math.min(5,n));meter();paint()}
+function piss(){
+  if(rage>=5){setRage(1);say('Dobra. Wdech, wydech. Jestem pomocnym krabem.');return}
+  let i;do i=Math.floor(Math.random()*TAUNT.length);while(i===lastT);lastT=i;setRage(rage+1);
+  if(rage===5){say('KURWA, JA TU TYLKO ROZDAJĘ KARTY!',-1);const s=$('#scene');s.classList.remove('boom');void s.offsetWidth;s.classList.add('boom')}
+  else say(`„${TAUNT[i][0]}” ${TAUNT[i][1]}`,-1)}
+$('#piss').onclick=piss;meter();
+let sips=4;
+function drawDrink(){g=$('#drink canvas').getContext('2d');g.clearRect(0,0,40,48);
+  R(23,0,2,20,'#c22f45');R(25,0,5,2,'#c22f45');                                         // słomka
+  R(8,8,20,27,'#14161d');R(9,8,18,26,'#a9d3da');const h=sips*5;R(10,32-h,16,h,'#f08a2c');if(h){R(10,32-h,16,1,'#ffc46b');R(12,33-h,5,5,'#ffe0b0');R(19,35-h,5,4,'#ffe0b0')}
+  R(10,9,1,23,'#e8f7fa');E(8,9,4,4,'#d9a514');E(8,9,3,3,'#ffe45c');
+  P2([[20,36],[40,30],[40,48],[14,48]],'#28497e');R(17,36,15,4,'#fff');                   // rękaw
+  R(27,17,7,20,'#14161d');R(27,18,6,19,'#efbf9a');for(let k=0;k<3;k++){R(16,22+k*5,13,5,'#14161d');R(17,23+k*5,12,4,'#efbf9a');R(17,26+k*5,12,1,'#cf9871')}
+  $('#drink').setAttribute('aria-label',sips?`Łyk drinka, zostało ${sips} z 4`:'Zamów kolejnego drinka')}
+function P2(_,c){g.fillStyle=c;for(let y=30;y<48;y++){const l=20-(y-36)*.5,k=y<36?40-(y-30)*3.3:l;g.fillRect(Math.round(k),y,40,1)}}
+$('#drink').onclick=()=>{if(!sips){sips=4;drawDrink();say('Jeszcze raz to samo. Na koszt wirtualnego domu.');return}
+  sips--;const d=$('#drink');d.classList.remove('sip');void d.offsetWidth;d.classList.add('sip');setTimeout(drawDrink,calm?0:350);
+  say(sips?pick(['Na zdrowie.','Tylko nie na sukno.','Drink nie zmienia tabeli strategii.']):'Pusto. Kliknij, to doleję.')};
+drawDrink();
 
 /* ============== nawigacja ============== */
 function go(v,force){if(view==='table'&&v!=='table'&&busy)return;clearTimeout(hlT);view=v;const pl=v==='table'||v==='drill';
@@ -681,12 +715,13 @@ function go(v,force){if(view==='table'&&v!=='table'&&busy)return;clearTimeout(hl
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   els.clear();
   if(v==='drill'){if(!drill||force||drill.done)nextQ();else{lastCell=null;idleFb();say('Co robisz?');render()}}
-  if(v==='table'){lastCell=null;idleFb();assisted=$('#tabD').open||(assisted&&game.phase==='play');say(game.phase==='play'?'Wracamy do gry. Twój ruch.':game.phase==='ins'?'Mam asa. Ubezpieczenie?':S.st.hands?'Miło cię znów widzieć. Obstawiamy?':'Dobry wieczór, jestem Halina. Obstawiamy?');render()}
+  if(v==='table'){lastCell=null;idleFb();assisted=$('#tabD').open||(assisted&&game.phase==='play');say(game.phase==='play'?'Wracamy do gry. Twój ruch.':game.phase==='ins'?'Mam asa. Ubezpieczenie?':S.st.hands?'Miło cię znów widzieć. Obstawiamy?':'Dobry wieczór, jestem Klaudiusz. Obstawiamy?');render()}
   if(v==='count')countView();if(v==='stats')statsView();if(v==='rules')rulesView();
   if(pl)drawStill()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||/INPUT|SELECT/.test(e.target.tagName)||(view!=='table'&&view!=='drill'))return;
   const a='HSDPR'[+e.key-1];if(a){view==='drill'?answer(a):act(a)}
+  else if(e.key==='w'||e.key==='W')piss()
   else if(e.key==='h'||e.key==='H'){if(view==='drill'?!drill.done:['play','ins'].includes(game.phase))hint()}
   else if(e.key==='Enter'&&!/BUTTON|SUMMARY/.test(e.target.tagName)){if(view==='drill'){if(drill.done)nextQ()}else deal()}});
 go('table');
