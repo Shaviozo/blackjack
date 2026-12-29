@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>Testy: Stolik 21</title>
+<style>body{font:15px/1.5 monospace;margin:20px;max-width:1000px}.f{color:#b00020;font-weight:bold}.p{color:#2b6e1f}</style></head>
+<body><h1>Testy silnika</h1><p>Pobiera blok <code>engine</code> z index.html, więc sprawdza dokładnie kod gry. Przez serwer startuje sam. Otwarty z dysku poprosi o plik: <label>index.html gry <input type="file" id="plik" accept=".html"></label></p><div id="o"></div>
+<script>
+const o=document.getElementById('o');let pass=0,fail=0;
+const T=(n,c,x='')=>{c?pass++:fail++;const p=document.createElement('div');p.className=c?'p':'f';p.textContent=(c?'OK   ':'BŁĄD ')+n+(x?' | '+x:'');o.append(p)};
+const pause=()=>new Promise(r=>setTimeout(r));
+(async()=>{
+const src=!location.protocol.startsWith('http')?await new Promise(r=>document.getElementById('plik').onchange=e=>r(e.target.files[0].text())):await(await fetch('index.html?'+Date.now())).text();
+const doc=new DOMParser().parseFromString(src,'text/html');
+const BJ=new Function(doc.getElementById('engine').textContent+';return BJ')();window.BJ=BJ;
+const {value,Game}=BJ,c=(...r)=>r.map(x=>({r:x,s:0,id:'t'+Math.random()}));
+const eq=(n,a,b)=>T(n,JSON.stringify(a)===JSON.stringify(b),JSON.stringify(a)+(JSON.stringify(a)===JSON.stringify(b)?'':' zamiast '+JSON.stringify(b)));
+const v=(...r)=>{const x=value(c(...r));return x.total+(x.soft?'m':'')};
+
+/* wartości rąk */
+for(const[h,w]of[[[1,1],'12m'],[[1,6],'17m'],[[1,6,10],'17'],[[1,13],'21m'],[[1,1,9],'21m'],[[1,1,10],'12'],[[1,1,1,1],'14m'],[[1,5,5],'21m'],[[1,5,6],'12'],[[11,12],'20'],[[10,6,6],'22'],[[1,9,1],'21m'],[[1,9,1,1],'12']])eq('wartość '+h.join('+'),v(...h),w);
+
+/* ustawiony but: kolejność gracz, krupier, gracz, zakryta, dalej */
+const G=(cards,rules={},bank=1000)=>{const g=new Game(rules,bank);g.shoe=[...c(...cards),...c(...Array(60).fill(5))];g.pos=0;g.cut=999;return g};
+const run=g=>{while(g.phase==='dealer')g.dealerStep();return g};
+let g;
+g=G([1,5,13,9]);g.deal(100);eq('blackjack 3:2',[g.phase,g.net,g.bank],['done',150,1150]);
+g=G([1,5,13,9],{pay:1.2});g.deal(100);eq('blackjack 6:5',g.net,120);
+g=G([1,13,13,1]);g.deal(100);eq('blackjack obu to remis',[g.net,g.hands[0].res],[0,'push']);
+g=G([10,13,10,1]);g.deal(100);eq('krupier 10 + zakryty as: od razu koniec',[g.phase,g.net],['done',-100]);
+g=G([10,1,9,13]);g.deal(100);eq('as krupiera: pytanie o ubezpieczenie',g.phase,'ins');g.insure(true);eq('ubezpieczenie trafione: na zero',[g.net,g.bank],[0,1000]);
+g=G([10,1,9,13]);g.deal(100);g.insure(false);eq('bez ubezpieczenia, blackjack krupiera',g.net,-100);
+g=G([10,1,9,7]);g.deal(100);g.insure(true);eq('ubezpieczenie nietrafione: gra trwa',[g.phase,g.bank],['play',850]);g.act('S');run(g);eq('19 kontra 18, ubezpieczenie przepada',[g.net,g.bank],[50,1050]);
+g=G([1,1,13,13]);g.deal(100);g.insure(true);eq('blackjack + ubezpieczenie = pewne 1:1',g.net,100);
+g=G([1,1,13,5]);g.deal(100);g.insure(true);eq('blackjack, ubezpieczenie stracone',g.net,100);
+g=G([10,10,6,7]);g.deal(100);g.act('R');eq('poddanie oddaje połowę',[g.net,g.bank,g.d.length],[-50,950,2]);
+g=G([10,10,6,7],{sur:false});g.deal(100);T('poddanie wyłączone',!g.legal().R);
+g=G([5,6,6,10,10,10]);g.deal(100);g.act('D');run(g);eq('podwojenie: 21 kontra fura',[g.net,g.bank,g.hands[0].c.length],[200,1200,3]);
+g=G([10,6,6,10,10]);g.deal(100);g.act('H');eq('fura gracza: krupier nie dobiera',[g.phase,g.net,g.d.length],['done',-100,2]);
+g=G([10,10,7,7]);g.deal(100);g.act('S');run(g);eq('remis 17:17',[g.net,g.bank],[0,1000]);
+g=G([5,10,6,7,10]);g.deal(100);g.act('H');eq('21 samo staje',g.phase,'dealer');
+/* splity */
+g=G([8,6,8,10,3,10,10,10]);g.deal(100);g.act('P');eq('split: dwie ręce, dwie stawki',[g.hands.length,g.bank,v(...g.h.c.map(x=>x.r))],[2,800,'11']);
+g.act('D');eq('podwojenie po splicie, druga ręka 8+10',[g.hands[0].bet,g.cur,g.bank],[200,1,700]);g.act('S');run(g);eq('split wygrany w całości',[g.net,g.bank],[300,1300]);
+g=G([8,6,8,10,3],{das:false});g.deal(100);g.act('P');T('bez DAS nie wolno podwoić po splicie',!g.legal().D);T('po splicie nie wolno poddać',!g.legal().R);
+g=G([1,6,1,10,13,13,5]);g.deal(100);g.act('P');eq('asy: po jednej karcie i koniec',[g.phase,g.hands.map(h=>h.c.length)],['dealer',[2,2]]);run(g);eq('as+10 po splicie płaci 1:1, krupier 21',[g.hands.map(h=>h.res),g.net],[['push','push'],0]);
+g=G([1,6,1,10,13,13,10]);g.deal(100);g.act('P');run(g);eq('as+10 po splicie to zwykła wygrana',[g.hands.map(h=>h.res),g.net],[['win','win'],200]);
+g=G([8,6,8,10,8,8,2,2,2,2]);g.deal(100);g.act('P');g.act('P');g.act('P');eq('najwyżej 4 ręce',[g.hands.length,g.bank],[4,600]);g.act('S');while(g.phase==='play')g.act('S');run(g);eq('4 ręce rozliczone',g.hands.length===4&&g.bank===1000+g.net,true);
+g=G([8,6,8,10],{},150);g.deal(100);T('brak żetonów: bez splitu i podwojenia',!g.legal().P&&!g.legal().D);
+g=G([13,6,11,10]);g.deal(100);T('K+J to para',g.legal().P);
+/* miękkie 17 */
+g=G([10,6,9,1,4]);g.deal(100);g.act('S');run(g);eq('S17 stoi',g.d.length,2);
+g=G([10,6,9,1,4],{h17:true});g.deal(100);g.act('S');run(g);eq('H17 dobiera',[g.d.length,g.net],[3,-100]);
+g=G([10,6,9,5,6],{h17:true});g.deal(100);g.act('S');run(g);eq('H17: twarde 17 stoi',g.d.length,3);
+/* licznik */
+g=G([5,10,6,2]);g.deal(100);eq('Hi-Lo bez zakrytej karty',g.rc,1);g.act('S');run(g);
+eq('pełna talia Hi-Lo = 0',BJ.deck(1).reduce((s,x)=>s+BJ.hilo(x),0),0);
+/* but */
+g=new Game({decks:1},1e9);let ok=true;for(let i=0;i<3000;i++){g.deal(10);if(g.phase==='ins')g.insure(false);while(g.phase==='play')g.act(g.legal().P?'P':value(g.h.c).total<16?'H':'S');run(g);
+  const ids=[...g.d,...g.hands.flatMap(h=>h.c)].map(x=>x.id);if(new Set(ids).size!==ids.length)ok=false}T('1 talia, 3000 rozdań: żadna karta się nie powtarza na stole',ok);
+await pause();
+
+/* strategia 4-8 talii S17 wobec reguł tekstowych Wizard of Odds, zapisanych niezależnie od tabeli w grze */
+const U=[2,3,4,5,6,7,8,9,10,1],hi=u=>u===1?11:u;
+function woo(k,n,u,das,h17){const d=hi(u),R=(a,b)=>d>=a&&d<=b;
+  if(k==='p'){if(n===8&&h17&&u===1)return'R';if(n===1||n===8)return'P';if(n===2||n===3)return R(4,7)||(das&&R(2,3))?'P':'H';if(n===4)return das&&R(5,6)?'P':'H';if(n===6)return R(3,6)||(das&&d===2)?'P':'H';if(n===7)return R(2,7)?'P':'H';if(n===9)return R(2,6)||R(8,9)?'P':'S';if(n===10)return'S';k='h';n=10}
+  if(k==='s'){if(h17&&((n===18&&d===2)||(n===19&&d===6)))return'D';if((n<=14&&R(5,6))||((n===15||n===16)&&R(4,6))||((n===17||n===18)&&R(3,6)))return'D';return n<=17?'H':n===18?(d>=9?'H':'S'):'S'}
+  if(n===16&&d>=9||n===15&&d===10||h17&&u===1&&(n===15||n===17))return'R';
+  if(n===9&&R(3,6)||n===10&&d<10||n===11&&(d<11||h17))return'D';
+  return n<=11?'H':n===12?(R(4,6)?'S':'H'):n<=16?(d<=6?'S':'H'):'S'}
+for(const decks of[4,6,8])for(const h17 of[false,true])for(const das of[true,false]){const bad=[];const r={decks,h17,das,sur:true},al={D:true,P:true,R:true};let q=0;
+  const chk=(k,n)=>U.forEach(u=>{q++;const a=BJ.resolve(BJ.code(r,k,n,u),al,das),w=woo(k,n,u,das,h17);if(a!==w)bad.push(`${k}${n}-${u}:${a}≠${w}`)});
+  for(let n=5;n<=20;n++)chk('h',n);for(let n=13;n<=20;n++)chk('s',n);for(let n=1;n<=10;n++)chk('p',n);
+  T(`strategia ${decks} talii ${h17?'H17':'S17'} ${das?'DAS':'bez DAS'} wobec reguł źródła`,!bad.length,q+' pól '+bad.join(' '))}
+/* ruchy zastępcze */
+const r6={decks:6,h17:true,das:true,sur:true},no={D:false,P:false,R:false};
+eq('A+2+4 kontra 5 bez podwojenia: dobierz',BJ.advise(c(1,2,4),5,r6,no),'H');eq('miękkie 18 z 3 kart kontra 5: pas',BJ.advise(c(1,3,4),5,r6,no),'S');
+eq('16 kontra 10 z 3 kart: dobierz',BJ.advise(c(5,5,6),10,r6,no),'H');eq('17 kontra A bez poddania: pas',BJ.advise(c(10,7),1,r6,no),'S');
+eq('8,8 bez możliwości splitu kontra 10: jak 16',BJ.advise(c(8,8),10,r6,no),'H');eq('8,8 kontra A bez poddania: split',BJ.advise(c(8,8),1,r6,{...no,P:true}),'P');
+eq('2 talie H17: 8,8 kontra A z DAS split, bez DAS poddaj',[true,false].map(das=>BJ.advise(c(8,8),1,{decks:2,h17:true,das},{D:true,P:true,R:true})),['P','R']);
+eq('1 talia: 4,4 kontra 5',[true,false].map(das=>BJ.advise(c(4,4),5,{decks:1,das},{D:true,P:true})),['P','D']);
+eq('5,5 gra się jak 10',BJ.advise(c(5,5),9,r6,{D:true,P:true}),'D');
+/* znane wartości krupiera */
+const dd=BJ.dealerDist(6,{decks:8,h17:false});T('rozkład krupiera sumuje się do 1',Math.abs(dd.reduce((a,b)=>a+b)-1)<1e-9,'fura z 6: '+(dd[5]*100).toFixed(2)+'%');
+const t0=performance.now();let mx=0;for(const h of[[2,2],[2,3],[1,1],[1,2],[2,4]])for(const u of U){const t=performance.now();BJ.evs(c(...h),u,{decks:6,h17:true,das:true});mx=Math.max(mx,performance.now()-t)}
+T('czas liczenia EV',mx<600,'najwolniejsza ręka '+mx.toFixed(0)+' ms');await pause();
+
+/* Część ciężka: niezależne zadania liczone równolegle w workerach */
+const job=()=>{const U=[2,3,4,5,6,7,8,9,10,1],c=(...r)=>r.map(x=>({r:x,s:0}));
+onmessage=({data:q})=>{const out=[];
+ if(q.ev)for(const das of[true,false]){           // każde pole tabeli wobec EV policzonych z buta
+  const{decks,h17}=q,r={decks,h17,das,sur:true};let worst=0,off=[];
+  const cell=(k,n,hands)=>{for(const u of U){const s={H:0,S:0,D:0,R:0};if(k==='p')s.P=0;let W=0;
+      for(const[a,b]of hands){const cnt=x=>(x===10?16:4)*decks-(x===u);const w=a===b?cnt(a)*(cnt(a)-1)/2:cnt(a)*cnt(b);if(w<=0)continue;const e=BJ.evs(c(a,b),u,r);W+=w;for(const x in s)s[x]+=w*e[x]}
+      const a=BJ.resolve(BJ.code(r,k,n,u),{D:true,P:k==='p',R:true},das),best=Object.keys(s).reduce((x,y)=>s[y]>s[x]?y:x),d=(s[best]-s[a])/W;
+      worst=Math.max(worst,d);if(d>1e-9)off.push(`${k}${n}-${u} ${a}/${best} ${(d*100).toFixed(2)}%`)}};
+  for(let n=5;n<=19;n++){const h=[];for(let a=2;a<=10;a++){const b=n-a;if(b>a&&b<=10)h.push([a,b])}cell('h',n,h)}
+  for(let n=2;n<=9;n++)cell('s',n+11,[[1,n]]);for(let n=1;n<=10;n++)if(n!==5)cell('p',n,[[n,n]]);
+  out.push([`EV: ${decks} t. ${h17?'H17':'S17'} ${das?'DAS':'bez DAS'}, największa strata tabeli wobec rachunku`,worst<.02,(worst*100).toFixed(2)+'% stawki; różnice: '+(off.join(', ')||'brak')])}
+ if(q.sim){const rules=q.sim,n=1.5e6;let s=0,z=0;const g=new BJ.Game(rules,1e12);   // cała gra strategią podstawową
+  for(let i=0;i<n;i++){g.deal(10);if(g.phase==='ins')g.insure(false);while(g.phase==='play')g.act(BJ.advise(g.h.c,g.up,g.rules,g.legal()));while(g.phase==='dealer')g.dealerStep();const x=g.net/10;s+=x;z+=x*x}
+  const m=s/n,se=Math.sqrt((z/n-m*m)/n),e=BJ.edge(rules);out.push(['symulacja 1,5 mln rozdań '+JSON.stringify(rules),Math.abs(-m*100-e)<3*se*100+.12,`przewaga kasyna ${(-m*100).toFixed(2)}% ± ${(se*200).toFixed(2)}, oczekiwana ${e.toFixed(2)}%`])}
+ postMessage(out)}};
+const url=URL.createObjectURL(new Blob([doc.getElementById('engine').textContent+';('+job+')()']));
+const jobs=[1,2,6].flatMap(decks=>[false,true].map(h17=>({ev:1,decks,h17}))).concat([{decks:6,h17:false,das:true,sur:true,pay:1.5},{decks:6,h17:true,das:true,sur:false,pay:1.2},{decks:2,h17:true,das:false,sur:false,pay:1.5}].map(sim=>({sim})));
+const t1=performance.now();
+await Promise.all(Array.from({length:Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1))},async()=>{
+  for(let q;q=jobs.shift();){const w=new Worker(url);const r=await new Promise((ok,no)=>{w.onmessage=e=>ok(e.data);w.onerror=e=>no(Error('worker: '+e.message));w.postMessage(q)});w.terminate();r.forEach(x=>T(...x))}}));
+T('czas części ciężkiej',true,((performance.now()-t1)/1000).toFixed(0)+' s');
+const z=document.createElement('h2');z.id='sum';z.textContent=`Koniec: ${pass} OK, ${fail} błędów`;o.prepend(z)})().catch(e=>{T('wyjątek',false,e.stack);const z=document.createElement('h2');z.id='sum';z.textContent='WYJĄTEK';o.prepend(z)});
+</script></body></html>

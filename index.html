@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stolik 21: trener blackjacka</title>
+<meta name="description" content="Pikselowy symulator blackjacka po polsku. Trener ocenia każdą decyzję według strategii podstawowej. Tylko wirtualne żetony.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=VT323&display=swap">
+<style>
+@font-face{font-family:VTzapas;src:local("Consolas"),local("Menlo"),local("Courier New");size-adjust:76%}
+:root{--ink:#1b1d26;--wine:#4a1629;--wine2:#6d2540;--felt:#1d5a68;--felt2:#8fc3cb;--sun:#ffc933;--paper:#fff;--line:#b4b9c6;--dim:#565b6b;
+ --aH:#f59aa9;--aS:#ffd24a;--aD:#8cc4ff;--aP:#a9dc5a;--aR:#fff;--cs:3;--wall:200px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{color-scheme:light;background:var(--wine);color:var(--ink);font:21px/1.2 VT323,VTzapas,monospace;overflow-x:clip}
+h1,h2,h3,.px,button{font-family:"Pixelify Sans",VT323,VTzapas,monospace;margin:0;line-height:1.05}
+h2{font-size:27px;color:#8e1f3a}
+h3{font-size:21px;margin:18px 0 6px}
+p{margin:8px 0}
+.dim{color:var(--dim);font-size:19px}
+canvas{image-rendering:pixelated;display:block}
+button,select,input{font-size:20px;color:var(--ink)}
+button{cursor:pointer;background:#fff;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);min-height:48px;padding:4px 14px;font-weight:600}
+button:hover:not(:disabled){background:#fff3cc}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button.go{background:var(--sun)}button.go:hover:not(:disabled){background:#ffd968}
+button:disabled{cursor:not-allowed;background:#c9bcc2;color:#5d4c54;box-shadow:none;transform:translateY(4px)}
+:focus-visible{outline:3px solid #ff7a3d;outline-offset:2px}
+#controls:focus{outline:none}
+header{display:flex;align-items:center;justify-content:space-between;gap:4px 24px;flex-wrap:wrap;max-width:1240px;margin:auto;padding:10px 16px}
+h1{color:var(--sun);font-size:34px}
+nav{display:flex;gap:2px}
+nav button{background:none;border:0;border-bottom:4px solid transparent;box-shadow:none!important;color:#f3dfe5;min-height:44px;padding:4px 12px;font:22px VT323,VTzapas,monospace;transform:none!important}
+nav button:hover:not(:disabled){background:var(--wine2)}
+nav button[aria-current=page]{border-color:var(--sun);color:#fff}
+main{max-width:1240px;margin:auto;padding:0 16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 388px;gap:16px;align-items:start}
+.scene{position:relative;padding-top:var(--wall);background:var(--felt);overflow:hidden;border:3px solid var(--ink)}
+.scene>canvas{position:absolute;inset:0;width:100%;height:100%}
+.on{position:relative;padding:10px 12px 34px;text-align:center;color:#fff}
+#bubble{position:absolute;z-index:2;left:calc(34% + 92px);top:26px;max-width:min(330px,44%);margin:0;background:#fff;border:3px solid var(--ink);padding:8px 12px;font-size:23px;line-height:1.05}
+#bubble::before{content:"";position:absolute;left:-11px;bottom:12px;width:11px;height:9px;background:linear-gradient(#fff,#fff) 3px 3px/12px 3px no-repeat,var(--ink)}
+.hand{display:inline-flex;flex-direction:column;align-items:center;gap:4px;padding:4px 6px;position:relative}
+.cards{display:flex;height:calc(42px*var(--cs))}
+.card{width:calc(30px*var(--cs));height:calc(42px*var(--cs));flex:none}
+.card+.card{margin-left:calc(-16px*var(--cs))}
+.card.new{animation:deal .28s steps(6) backwards}
+@keyframes deal{from{transform:translate(180px,-120px);opacity:0}}
+.tag{font-size:21px;min-height:27px;display:flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap}
+.tag b{font-weight:400;background:var(--ink);color:#fff;padding:1px 8px}
+.tag .w{background:#a9dc5a;color:var(--ink)}.tag .l{background:#f59aa9;color:var(--ink)}.tag .t{background:#fff;color:var(--ink)}
+#hands{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;min-height:calc(42px*var(--cs) + 66px)}
+.hand.cur::after{content:"";position:absolute;inset:auto 4px -4px;height:4px;background:var(--sun)}
+.many .hand.idle{opacity:.72}
+#dealer{min-height:calc(42px*var(--cs) + 39px)}
+.print{color:var(--felt2);font-size:20px;margin:2px 0 6px;letter-spacing:.04em;text-wrap:balance}
+#controls{margin-top:12px;display:grid;gap:12px;color:#fff}
+.line{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.line .sp{margin-left:auto}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.acts button{min-height:58px;padding:4px 6px;display:flex;align-items:center;justify-content:center;gap:8px}
+.ic{display:inline-grid;place-items:center;min-width:26px;height:24px;border:2px solid var(--ink);font:20px/1 VT323,VTzapas,monospace;color:var(--ink);padding:0 2px}
+.H{background:var(--aH)}.S{background:var(--aS)}.D{background:var(--aD)}.P{background:var(--aP)}.R{background:var(--aR)}
+.chip{background:none!important;border:0;box-shadow:none!important;padding:0;width:60px;height:60px;position:relative;min-height:0}
+.chip canvas{width:60px;height:60px}
+.chip span{position:absolute;inset:0;display:grid;place-items:center;font:22px VT323,VTzapas,monospace;color:#fff}
+.chip:disabled{opacity:.4}
+.money{font-size:24px}.money b{font-weight:400;color:var(--sun)}
+.quiet{background:none;border:0;box-shadow:none!important;text-decoration:underline;font:20px VT323,VTzapas,monospace;color:inherit;padding:4px 6px;min-height:44px}
+.quiet:hover:not(:disabled){background:#fff2}
+.paper{background:var(--paper);padding:18px 20px 20px;border:3px solid var(--ink)}
+.paper .quiet:hover:not(:disabled){background:#f3e6ea}
+.verdict{display:flex;gap:10px;align-items:center;font-size:25px;margin:8px 0 2px}
+.mark{flex:none;width:32px;height:32px;display:grid;place-items:center;border:3px solid var(--ink);font:26px/1 VT323,VTzapas,monospace}
+.mark.ok{background:var(--aP)}.mark.no{background:var(--aH)}.mark.hint{background:var(--sun)}
+.strip{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:4px 0 10px;text-align:center}
+.strip span{font-size:17px;color:var(--dim)}
+.cell{display:grid;place-items:center;height:26px;font-size:19px;line-height:1;border:1px solid #0003}
+.cell.hit{outline:3px solid var(--ink);outline-offset:0;z-index:1;position:relative;box-shadow:0 0 0 6px var(--sun)}
+.ev{width:100%;border-collapse:collapse;font-size:20px}
+.ev td{border-top:2px dotted var(--line);padding:3px 0}.ev td:last-child{text-align:right}
+.ev .best td{background:#f1f8df}
+.log{list-style:none;padding:0;margin:8px 0;font-size:19px;color:var(--dim)}
+details{border-top:3px solid var(--ink);margin-top:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}
+summary::before{content:"+";width:18px;font-size:26px}details[open]>summary::before{content:"–"}
+.tab{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:18px}
+.tab th{font-weight:400;padding:2px 0}.tab td{padding:1px;height:25px}.tab td .cell{height:24px;font-size:18px}
+.tab th:first-child{width:50px;text-align:left;white-space:nowrap}
+.tab .sec th{padding-top:9px;color:#8e1f3a}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:19px;margin:8px 0}
+.legend span{display:flex;gap:5px;align-items:center}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:#8e1f3a;flex:none}
+.form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.form label{display:grid;gap:3px}
+select,input[type=number]{font-family:VT323,VTzapas,monospace;font-size:22px;height:48px;border:3px solid var(--ink);background:#fff;padding:0 8px;border-radius:0;width:100%}
+.big{font-size:60px;line-height:1}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 20px;margin:12px 0}
+.nums .px{font-size:34px;display:block}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.bars i{display:block;height:20px;background:#ececf1;border:2px solid var(--ink)}
+.bars u{display:block;height:100%;background:var(--aP)}
+.errs{list-style:none;padding:0;margin:8px 0}
+.errs li{border-top:2px dotted var(--line);padding:7px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
+.errs small{grid-column:1/-1;font-size:19px;color:var(--dim)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.show{background:var(--felt);border:3px solid var(--ink);color:#fff;min-height:330px;display:grid;place-items:center;align-content:center;gap:14px;padding:20px;text-align:center;font-size:24px}
+.show .pair{display:flex;gap:12px}
+.step{display:flex;gap:6px;justify-content:center}.step input{width:100px;text-align:center;font-size:30px}.step button{width:52px;font-size:26px;padding:0}
+.show .quiet{color:#fff}
+footer{max-width:1240px;margin:auto;padding:16px;color:#e6c8d1;font-size:19px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-height:830px){:root{--cs:2;--wall:134px}#bubble{left:calc(34% + 66px);top:18px}}
+@media(max-width:940px){.two,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){
+ :root{--cs:2;--wall:128px}
+ header{padding:6px 10px 2px}h1{font-size:26px}nav{width:100%;justify-content:space-between}nav button{padding:4px 7px;font-size:21px}
+ main{padding:0 10px}
+ #bubble{left:calc(26% + 62px);top:12px;max-width:calc(74% - 72px);font-size:20px;padding:6px 9px}
+ .on{padding:6px 4px 22px}.print{font-size:17px;letter-spacing:0;margin:0 0 2px}
+ #hands{gap:4px}
+ .acts{grid-template-columns:repeat(6,1fr);gap:8px}.acts button{grid-column:span 2;font-size:18px;min-height:52px}.acts button:nth-child(n+4){grid-column:span 3}
+ .chip,.chip canvas{width:52px;height:52px}.line{gap:8px}
+ .paper{padding:14px 12px 16px}
+}
+@media(prefers-reduced-motion:reduce){.card.new{animation:none}}
+</style>
+</head>
+<body>
+<header><h1>Stolik 21</h1>
+<nav aria-label="Tryby">
+<button data-v="table">Stół</button><button data-v="drill">Trening</button><button data-v="count">Liczenie</button><button data-v="stats">Wyniki</button><button data-v="rules">Zasady</button>
+</nav></header>
+<main>
+<section id="play" class="two">
+ <div>
+  <div class="scene" id="scene"><canvas id="bg" role="img" aria-label="Krupierka Halina za stołem do blackjacka"></canvas>
+   <p id="bubble"></p>
+   <div class="on"><div id="dealer"></div><p class="print" id="print"></p><div id="hands"></div></div>
+  </div>
+  <div id="controls" tabindex="-1"></div>
+ </div>
+ <aside class="paper" aria-label="Trener">
+  <h2>Notes trenera</h2>
+  <div id="fb"></div>
+  <label class="chk"><input type="checkbox" id="stop"> Zatrzymuj mnie przed błędem</label>
+  <details id="tabD"><summary>Tabela strategii</summary><div id="tab"></div></details>
+  <details id="cntD"><summary>Licznik Hi-Lo tego buta</summary><div id="cnt"></div></details>
+ </aside>
+</section>
+<section id="count" hidden></section>
+<section id="stats" hidden></section>
+<section id="rules" hidden></section>
+</main>
+<footer>Strategia podstawowa zmniejsza przewagę kasyna, ale jej nie usuwa. Żetony są wirtualne, nie da się tu nic wygrać ani przegrać naprawdę.</footer>
+<div class="sr" id="live" role="status"></div>
+
+<script id="engine">
+/* ===================== SILNIK (bez DOM, używany też przez testy) ===================== */
+const BJ=(()=>{
+const val=c=>Math.min(c.r,10);                       // r: 1=as ... 11=J 12=Q 13=K
+function value(cards){let t=0,a=false;for(const c of cards){t+=val(c);if(c.r===1)a=true}
+  const soft=a&&t<=11;return{total:soft?t+10:t,soft}}
+const isPair=c=>c.length===2&&val(c[0])===val(c[1]);
+const is21=c=>c.length===2&&value(c).total===21;
+const hilo=c=>{const v=val(c);return v===1||v===10?-1:v<=6?1:0};
+const DEF={decks:6,h17:false,das:true,sur:true,pay:1.5};
+
+/* ---- Tabele strategii podstawowej, przepisane z tabel Wizard of Odds (1, 2, 4-8 talii; S17 i H17).
+   Kolumny: karta krupiera 2 3 4 5 6 7 8 9 10 A.
+   H dobierz, S pas, P rozdziel
+   D podwój, inaczej dobierz | E podwój, inaczej pas
+   Q rozdziel gdy DAS, inaczej dobierz | V rozdziel gdy DAS, inaczej podwój | W rozdziel gdy DAS, inaczej pas
+   R poddaj, inaczej dobierz | T poddaj, inaczej pas | U poddaj, inaczej rozdziel | X poddaj tylko bez DAS, inaczej rozdziel */
+const A='HHHHHHHHHH',Z='SSSSSSSSSS',PP='PPPPPPPPPP',DD='DDDDDDDDDD',N='SSSSSHHHHH';
+const four={h:{8:A,9:'HDDDDHHHHH',10:'DDDDDDDDHH',11:'DDDDDDDDDH',12:'HHSSSHHHHH',13:N,14:N,15:'SSSSSHHHRH',16:'SSSSSHHRRR',17:Z},
+ s:{13:'HHHDDHHHHH',14:'HHHDDHHHHH',15:'HHDDDHHHHH',16:'HHDDDHHHHH',17:'HDDDDHHHHH',18:'SEEEESSHHH',19:Z},
+ p:{2:'QQPPPPHHHH',3:'QQPPPPHHHH',4:'HHHQQHHHHH',6:'QPPPPHHHHH',7:'PPPPPPHHHH',8:PP,9:'PPPPPSPPSS',10:Z,1:PP}};
+const mix=(b,d)=>({h:{...b.h,...d.h},s:{...b.s,...d.s},p:{...b.p,...d.p}});
+const two=mix(four,{h:{9:'DDDDDHHHHH',11:DD,16:'SSSSSHHHRR'},p:{6:'PPPPPQHHHH',7:'PPPPPPQHHH'}});
+const one=mix(two,{h:{8:'HHHDDHHHHH',15:N},s:{13:'HHDDDHHHHH',14:'HHDDDHHHHH',17:'DDDDDHHHHH',18:'SEEEESSHHS',19:'SSSSESSSSS'},
+ p:{2:'QPPPPPHHHH',3:'QQPPPPQHHH',4:'HHQVVHHHHH',7:'PPPPPPQHTH'}});
+const T17='SSSSSSSSST';
+const TABLES={
+ '4S':four,'4H':mix(four,{h:{11:DD,15:'SSSSSHHHRR',17:T17},s:{18:'EEEEESSHHH',19:'SSSSESSSSS'},p:{8:'PPPPPPPPPU'}}),
+ '2S':two,'2H':mix(two,{h:{15:'SSSSSHHHRR',17:T17},s:{14:'HHDDDHHHHH',18:'EEEEESSHHH',19:'SSSSESSSSS'},p:{8:'PPPPPPPPPX'}}),
+ '1S':one,'1H':mix(one,{h:{15:'SSSSSHHHHR',17:T17},s:{18:'SEEEESSHHH'},p:{7:'PPPPPPQHTR',9:'PPPPPSPPSW'}})};
+const tableFor=r=>TABLES[(r.decks>=4?4:r.decks)+(r.h17?'H':'S')];
+const col=up=>up===1?9:up-2;
+/* kod z tabeli dla ręki: rodzaj h/s/p, n = suma albo wartość pary */
+function code(rules,kind,n,up){const t=tableFor(rules);
+  if(kind==='p'&&n===5){kind='h';n=10}
+  if(kind==='h'){if(n<8)return'H';if(n>17)return'S'}
+  if(kind==='s'){if(n<13)n=13;if(n>=20)return'S'}
+  return t[kind][n][col(up)]}
+/* kod -> ruch możliwy w tej chwili; ok={D,P,R} */
+function resolve(k,ok,das){switch(k){
+  case'D':return ok.D?'D':'H';case'E':return ok.D?'D':'S';
+  case'Q':return das?'P':'H';case'V':return das?'P':ok.D?'D':'H';case'W':return das?'P':'S';
+  case'R':return ok.R?'R':'H';case'T':return ok.R?'R':'S';case'U':return ok.R?'R':'P';case'X':return ok.R&&!das?'R':'P'}
+  return k}
+/* klasyfikacja ręki; parą jest tylko wtedy, gdy wolno ją rozdzielić */
+function kind(cards,canSplit){const v=value(cards);
+  if(canSplit&&isPair(cards))return{k:'p',n:val(cards[0])};
+  return{k:v.soft?'s':'h',n:v.total}}
+function advise(cards,up,rules,ok){const c=kind(cards,ok.P);return resolve(code(rules,c.k,c.n,up),ok,rules.das)}
+
+/* ---- Przewaga kasyna: 0,43% dla 8 talii, S17, DAS plus poprawki wariantów (Wizard of Odds) */
+function edge(r){return .43-({1:.48,2:.19,4:.06,6:.02,8:0})[r.decks]+(r.h17?.22:0)+(r.das?0:.14)-(r.sur?.08:0)+(r.pay<1.5?1.39:0)}
+
+/* ---- Gra ---- */
+function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+let uid=0;
+const deck=n=>{const a=[];for(let d=0;d<n;d++)for(let s=0;s<4;s++)for(let r=1;r<=13;r++)a.push({r,s,id:++uid});return a};
+class Game{
+  constructor(rules,bank=1000,rng=Math.random){this.rules={...DEF,...rules};this.bank=bank;this.rng=rng;this.phase='bet';this.hands=[];this.d=[];this.hole=false;this.fresh()}
+  fresh(){this.shoe=shuffle(deck(this.rules.decks),this.rng);this.pos=0;this.seen=[];
+    this.cut=Math.floor(this.shoe.length*({1:.5,2:.65})[this.rules.decks]||this.shoe.length*.75);this.shuffled=true}
+  draw(){if(this.pos>=this.shoe.length){          // but pusty w środku rozdania: tasujemy karty spoza stołu
+      const on=new Set([...this.d,...this.hands.flatMap(h=>h.c)].map(c=>c.id));
+      this.shoe=shuffle(this.shoe.filter(c=>!on.has(c.id)),this.rng);this.pos=0;this.seen=this.seen.filter(c=>on.has(c.id))}
+    const c=this.shoe[this.pos++];this.seen.push(c);return c}
+  /* bieżące liczenie Hi-Lo z kart widocznych */
+  get rc(){return this.seen.reduce((s,c)=>s+(this.hole&&c===this.d[1]?0:hilo(c)),0)}
+  get left(){return(this.shoe.length-this.pos)/52}
+  get up(){return val(this.d[0])}
+  get h(){return this.hands[this.cur]}
+  deal(bet){if(this.phase!=='bet'&&this.phase!=='done')throw Error('trwa rozdanie');
+    if(!(bet>0)||bet>this.bank)throw Error('zła stawka');
+    this.shuffled=false;if(this.pos>=this.cut)this.fresh();
+    this.d=[];this.hands=[{c:[],bet}];this.cur=0;this.ins=0;this.insWin=null;this.bank-=bet;this.start=bet;this.net=0;
+    const h=this.h;h.c.push(this.draw());this.d.push(this.draw());h.c.push(this.draw());this.hole=true;this.d.push(this.draw());
+    if(this.up===1)this.phase='ins';else this.peek()}
+  insure(yes){if(this.phase!=='ins')throw Error('nie ta faza');
+    if(yes){const i=this.start/2;if(i>this.bank)throw Error('brak żetonów');this.ins=i;this.bank-=i}
+    this.peek()}
+  peek(){const b=is21(this.d);if(this.ins)this.insWin=b;
+    if(b||is21(this.h.c))return this.finish();
+    this.phase='play';this.next()}
+  legal(){if(this.phase!=='play')return{};const h=this.h,t=h.c.length===2,m=this.bank>=h.bet;
+    return{H:true,S:true,D:t&&(!h.split||this.rules.das)&&m,P:isPair(h.c)&&this.hands.length<4&&m,R:this.rules.sur&&t&&!h.split}}
+  act(a){if(!this.legal()[a])throw Error('ruch niedozwolony: '+a);const h=this.h;
+    if(a==='H'){h.c.push(this.draw())}
+    if(a==='S')h.done=true;
+    if(a==='D'){this.bank-=h.bet;h.bet*=2;h.dbl=true;h.c.push(this.draw());h.done=true}
+    if(a==='R'){h.sur=true;h.done=true}
+    if(a==='P'){this.bank-=h.bet;const ace=val(h.c[0])===1,n={c:[h.c.pop()],bet:h.bet,split:true,ace};
+      h.split=true;h.ace=ace;this.hands.splice(this.cur+1,0,n)}
+    this.next()}
+  next(){for(;this.cur<this.hands.length;this.cur++){const h=this.h;
+      if(h.c.length===1)h.c.push(this.draw());
+      if(h.ace||value(h.c).total>=21)h.done=true;
+      if(!h.done)return}
+    this.cur=-1;
+    if(this.hands.some(h=>!h.sur&&value(h.c).total<=21)){this.phase='dealer';this.hole=false}else this.finish()}
+  mustDraw(){const v=value(this.d);return v.total<17||(v.total===17&&v.soft&&this.rules.h17)}
+  dealerStep(){if(this.phase!=='dealer')throw Error('nie ta faza');
+    if(this.mustDraw()){this.d.push(this.draw());return true}
+    this.finish();return false}
+  finish(){this.hole=false;this.cur=-1;const dt=value(this.d).total,db=is21(this.d);let back=0,put=this.ins;
+    for(const h of this.hands){const t=value(h.c).total,b=is21(h.c)&&!h.split;put+=h.bet;let g=0;
+      if(h.sur){h.res='sur';g=h.bet/2}else if(t>21)h.res='bust';
+      else if(b&&!db){h.res='bj';g=h.bet+Math.round(h.bet*this.rules.pay*100)/100}
+      else if(db&&!b)h.res='lose';
+      else if(dt>21||t>dt){h.res='win';g=h.bet*2}
+      else if(t===dt){h.res='push';g=h.bet}else h.res='lose';
+      h.net=g-h.bet;back+=g}
+    if(this.insWin)back+=this.ins*3;
+    this.bank+=back;this.net=back-put;this.phase='done'}
+}
+
+/* ---- Wartości oczekiwane: dokładny rachunek na bucie pomniejszonym o widoczne karty.
+   Zakłada, że krupier zajrzał i nie ma blackjacka. Split liczony bez ponownego rozdzielania. */
+const POW=[];for(let i=0;i<=10;i++)POW[i]=22**i;
+/* Wszystkie zakończenia ręki krupiera pogrupowane według zestawu dobranych kart: o = wynik, c = liczba kolejności */
+const endC={};
+function endings(up,h17){const k=up+'|'+h17;if(endC[k])return endC[k];const m=new Map(),q=Array(11).fill(0),no=up===1?10:up===10?1:0;
+  (function go(t,a,len){if(len){const s=a&&t<=11?t+10:t;
+      if(s>17||(s===17&&!(h17&&a&&t===7))){const key=q.join();let e=m.get(key);
+        if(!e){e={o:s>21?5:s-17,c:0,len,q:q.flatMap((x,v)=>x?[v,x]:[])};m.set(key,e)}e.c++;return}}
+    for(let v=1;v<=10;v++){if(!len&&v===no)continue;q[v]++;go(t+v,a||v===1,len+1);q[v]--}})(up,up===1,0);
+  return endC[k]=[...m.values()]}
+const memo=new Map();                                 // wspólne dla wszystkich rąk przy tej samej karcie krupiera
+function calc(rules,up,removed){
+  const n=[0,...Array(9).fill(4*rules.decks),16*rules.decks];let N=52*rules.decks;
+  for(const v of[up,...removed]){n[v]--;N--}
+  const no=up===1?10:up===10?1:0,h17=rules.h17;
+  const T=endings(up,h17);
+  const mk=[rules.decks,+h17,up].join();if(!memo.has(mk))memo.set(mk,{dm:new Map(),hm:{}});
+  const{dm,hm:hs}=memo.get(mk);let hm=hs[0]=hs[0]||new Map();
+  const k0=removed.reduce((s,v)=>s+POW[v-1],0);          // klucz: wszystkie karty wyjęte z buta poza kartą krupiera
+  function dist(key){let d=dm.get(key);if(!d){d=[0,0,0,0,0,0];const M=no?N-n[no]:N;   // 17..21, fura
+    for(const x of T){let p=x.c/M;for(let i=1;i<x.len;i++)p/=N-i;const q=x.q;
+      for(let i=0;i<q.length;i+=2)for(let j=0,k=n[q[i]];j<q[i+1];j++)p*=k-j;d[x.o]+=p}
+    dm.set(key,d)}return d}
+  const pr=v=>{if(!no)return n[v]/N;const k=n[no];return v===no?k/(N-1):n[v]*(N-1-k)/((N-1)*(N-k))};
+  const tot=(t,a)=>a&&t<=11?t+10:t;
+  function stand(t,a,key){const s=tot(t,a),d=dist(key);let e=d[5];for(let i=0;i<5;i++)e+=d[i]*Math.sign(s-17-i);return e}
+  function each(t,a,key,f){let e=0;for(let v=1;v<=10;v++){if(!n[v])continue;const p=pr(v);n[v]--;N--;
+      e+=p*(t+v>21?-1:f(t+v,a||v===1,key+POW[v-1]));n[v]++;N++}return e}
+  function hit(t,a,key){const k=key*2+(a?1:0);let e=hm.get(k);if(e===undefined){e=each(t,a,key,play);hm.set(k,e)}return e}
+  function play(t,a,key){const s=tot(t,a);if(s>=21)return stand(t,a,key);
+    if(!a&&t<=11)return hit(t,a,key);
+    if(s>=19||(!a&&t>=18))return stand(t,a,key);
+    return Math.max(stand(t,a,key),hit(t,a,key))}
+  const dbl=(t,a,key)=>2*each(t,a,key,stand);
+  return{dist:()=>dist(k0).slice(),stand:(t,a)=>stand(t,a,k0),hit:(t,a)=>hit(t,a,k0),dbl:(t,a)=>dbl(t,a,k0),
+    bust:t=>{let p=0;for(let v=1;v<=10;v++)if(t+v>21)p+=pr(v);return p},
+    split:v=>{hm=hs[v]=hs[v]||new Map();                  // po splicie w bucie brakuje karty, której nie ma w tej ręce
+      const e=2*each(v,v===1,k0,(t,a,key)=>v===1?stand(t,a,key):Math.max(play(t,a,key),rules.das?dbl(t,a,key):-9));hm=hs[0];return e}}}
+const cache=new Map();
+/* EV ruchów na 1 jednostkę stawki */
+function evs(cards,up,rules){const vs=cards.map(val).sort((a,b)=>a-b),k=[rules.decks,+rules.h17,+rules.das,up,...vs].join();
+  let r=cache.get(k);if(r)return r;
+  const t=vs.reduce((a,b)=>a+b,0),a=vs.includes(1),c=calc(rules,up,vs);
+  r={S:c.stand(t,a),H:c.hit(t,a),D:c.dbl(t,a),R:-.5,bust:a&&t<=11?0:c.bust(t),dealerBust:c.dist()[5]};
+  if(isPair(cards))r.P=c.split(vs[0]);
+  cache.set(k,r);return r}
+function dealerDist(up,rules){return calc(rules,up,[]).dist()}
+return{val,value,isPair,is21,hilo,DEF,TABLES,tableFor,code,resolve,kind,advise,edge,shuffle,deck,Game,calc,evs,dealerDist}
+})();
+</script>
+
+<script id="ui">
+{
+const $=s=>document.querySelector(s),{val,value}=BJ;
+const NAME={H:'Dobierz',S:'Pas',D:'Podwój',P:'Rozdziel',R:'Poddaj'},low=a=>NAME[a].toLowerCase(),IC={H:'+',S:'–',D:'×2',P:'↔',R:'½'};
+const RK={1:'A',11:'J',12:'Q',13:'K'},rk=r=>RK[r]||String(r),upN=u=>u===1?'A':String(u);
+const SU=['pik','kier','karo','trefl'],RN={1:'As',11:'Walet',12:'Dama',13:'Król'};
+const num=(x,d=0)=>Math.abs(x).toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d}).replace(/^/,Number(x.toFixed(d))<0?'−':'');
+const sgn=(x,d=0)=>(Number(x.toFixed(d))>0?'+':'')+num(x,d);
+const pc=x=>num(x*100)+'%';
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const wait=ms=>new Promise(r=>setTimeout(r,calm?ms/2:ms));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+/* ============== zapis ============== */
+const KEY='stolik21.v1';
+const blank=()=>({n:0,ok:0,help:0,cost:0,last:[],cat:{},cells:{},hands:0,net:0,refill:0,hl:{n:0,ok:0}});
+let S={rules:{...BJ.DEF},bank:1000,bet:50,stop:false,cat:'mix',st:blank(),hc:{n:20,ms:900,by:1}};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o)S={...S,...o,rules:{...S.rules,...o.rules},st:{...blank(),...o.st}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ============== pędzle ============== */
+let g;
+const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+const E=(cx,cy,rx,ry,c)=>{g.fillStyle=c;for(let y=Math.ceil(cy-ry);y<=cy+ry;y++){const k=1-((y-cy)/(ry+.3))**2;if(k<=0)continue;const w=Math.round(rx*Math.sqrt(k));g.fillRect(Math.round(cx-w),y,w*2+1,1)}};
+const B=(rows,x,y,c,z=1)=>{g.fillStyle=c;rows.split('/').forEach((r,j)=>[...r].forEach((q,i)=>q==='#'&&g.fillRect(x+i*z,y+j*z,z,z)))};
+const sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const FONT={A:'.###./#...#/#...#/#####/#...#/#...#/#...#',2:'.###./#...#/....#/..##./.#.../#..../#####',3:'####./....#/....#/.###./....#/....#/####.',
+4:'...#./..##./.#.#./#..#./#####/...#./...#.',5:'#####/#..../####./....#/....#/#...#/.###.',6:'.###./#..../#..../####./#...#/#...#/.###.',7:'#####/....#/...#./..#../..#../.#.../.#...',
+8:'.###./#...#/#...#/.###./#...#/#...#/.###.',9:'.###./#...#/#...#/.####/....#/....#/.###.',10:'#..###./#.#...#/#.#...#/#.#...#/#.#...#/#.#...#/#..###.',
+J:'..###/...#./...#./...#./...#./#..#./.##..',Q:'.###./#...#/#...#/#...#/#.#.#/#..#./.##.#',K:'#...#/#..#./#.#../##.../#.#../#..#./#...#'};
+const SUIT=['...#.../..###../.#####./#######/#######/##.#.##/..###..','.##.##./#######/#######/#######/.#####./..###../...#...','...#.../..###../.#####./#######/.#####./..###../...#...','..###../..###../##.#.##/#######/##.#.##/...#.../..###..'];
+const box=(w,h,c)=>{R(1,0,w-2,h,c);R(0,1,w,h-2,c)};
+function face(r,c){                                       // portret 16x25 od (12,14)
+  const sk='#efbf9a',go='#f0b429';
+  R(12,30,16,9,c);R(14,28,12,3,c);R(19,30,2,9,go);R(12,34,16,1,go);
+  if(r===12){R(14,17,12,14,'#7a4526');R(16,18,8,10,sk);R(16,17,8,2,'#7a4526');R(15,14,10,2,go);R(15,13,1,1,go);R(19,12,2,2,go);R(24,13,1,1,go);R(18,25,3,1,'#c22f45')}
+  if(r===13){R(15,18,10,11,sk);R(15,24,10,6,'#8b8f9c');R(18,25,4,1,'#c22f45');R(14,14,12,4,go);for(const x of[14,17,20,23,25])R(x,12,1,2,go);R(14,17,12,1,'#a8720f')}
+  if(r===11){R(15,18,10,10,sk);R(14,18,2,9,'#d08a2f');R(24,18,2,9,'#d08a2f');R(13,14,14,4,c);R(13,17,14,1,go);R(24,10,2,5,go);R(18,25,3,1,'#c22f45')}
+  R(17,21,1,2,'#14161d');R(22,21,1,2,'#14161d')}
+const sprites={};
+function cardSheet(c){const k=c?c.r+'-'+c.s:'back';if(sprites[k])return sprites[k];
+  const s=sheet(30,42),keep=g;g=s.getContext('2d');box(30,42,'#14161d');
+  if(!c){R(1,1,28,40,'#fff');R(3,3,24,36,'#a3243f');for(let y=3;y<39;y++)for(let x=3;x<27;x++){const a=(x+y)%6,b=(x-y+60)%6;if(!a||!b)R(x,y,1,1,'#ffc933')}R(8,14,14,14,'#a3243f');R(9,15,12,12,'#ffc933');B(FONT[2],10,17,'#a3243f');B('#/#/#/#/#/#/#',17,17,'#a3243f')}
+  else{const q=c.s===1||c.s===2?'#c22f45':'#1b1d26';R(1,1,28,40,'#fff');R(1,39,28,2,'#d5dae4');B(FONT[rk(c.r)],3,3,q);B(SUIT[c.s],3,12,q);
+    if(c.r>10)face(c.r,c.s===1||c.s===2?'#c22f45':'#28497e');else B(SUIT[c.s],13,22,q,2)}
+  g=keep;return sprites[k]=s}
+function cardEl(c,cls='card'){const e=sheet(30,42);e.getContext('2d').drawImage(cardSheet(c),0,0);e.className=cls;e.setAttribute('role','img');
+  e.setAttribute('aria-label',c?`${RN[c.r]||c.r} ${SU[c.s]}`:'zakryta karta');return e}
+function chipEl(c){const e=sheet(24,24);g=e.getContext('2d');E(12,13,11,10,'#14161d');E(12,11,11,10,'#14161d');E(12,11,10,9,c);
+  for(const[x,y]of[[10,2],[10,18],[2,10],[19,10]])R(x,y,4,3,'#fff');E(12,11,7,6,'#14161d');E(12,11,6,5,c);return e}
+
+/* ============== scena ============== */
+const bg=$('#bg'),face0={blink:false,talk:0,mood:0};let still=null,geo=null;
+function drawStill(){
+  const r=$('#scene').getBoundingClientRect();if(!r.width)return;
+  const z=+getComputedStyle(document.documentElement).getPropertyValue('--cs')||3,w=Math.ceil(r.width/z),h=Math.ceil(r.height/z),yb=Math.round(parseFloat(getComputedStyle($('#scene')).paddingTop)/z)-4;
+  const phone=innerWidth<=620,cx=Math.round(w*(phone?.26:.34));geo={w,h,yb,cx};
+  still=sheet(w,h);g=still.getContext('2d');
+  R(0,0,w,h,'#5e1f36');for(let x=0;x<w;x+=10){R(x,0,5,yb,'#6b2741');R(x+2,0,1,yb,'#7a3350')}
+  for(let x=2;x<w;x+=10)for(let y=6;y<yb-14;y+=12)R(x-1,y+(x%20?0:6),3,1,'#8d4561');
+  R(0,yb-15,w,15,'#5a3220');R(0,yb-15,w,2,'#8a5230');for(let x=0;x<w;x+=22){R(x+3,yb-10,16,1,'#3f2114');R(x+3,yb-10,1,10,'#3f2114')}
+  const lamp=x=>{for(const[a,b,c]of[[20,16,'#74304a'],[14,11,'#8a4257'],[8,7,'#b0704f']])E(x,15,a,b,c);R(x-4,12,9,7,'#ffe08a');R(x-3,10,7,2,'#ffe08a');R(x-1,19,3,5,'#c98d2e');R(x-3,24,7,1,'#c98d2e')};
+  if(!phone){lamp(20);lamp(w-18);
+    const nx=Math.round(cx*.5)-2;R(nx-3,8,33,24,'#2b0d18');R(nx-2,9,31,22,'#3a1424');B(FONT[2],nx+3,13,'#ffc933',2);B('.#/##/.#/.#/.#/.#/##',nx+18,13,'#ffc933',2);R(nx+1,33,24,1,'#a5563f');
+  }else lamp(w-8);
+  // sukno i drewno
+  R(0,yb,w,h-yb,'#1d5a68');
+  for(let y=yb+8;y<h;y+=3)for(let x=(y*7)%5;x<w;x+=5)R(x,y,1,1,(x*y)%3?'#1a5361':'#236675');
+  R(0,yb,w,5,'#7a4526');R(0,yb,w,1,'#b3743f');R(0,yb+5,w,1,'#123d48');
+  const dep=phone?10:22;
+  for(let x=0;x<w;x++){const k=(x-w/2)/(w/2),y=Math.round(h-7-dep*k*k*k*k);R(x,y,1,h-y,'#2b0d18');R(x,y,1,6,'#7a4526');R(x,y,1,1,'#b3743f');R(x,y+5,1,1,'#4b2714')}
+  // but z kartami
+  const sx=w-(phone?25:42),sy=yb+(phone?9:12);R(sx,sy,phone?21:32,phone?17:24,'#14161d');R(sx+1,sy+1,phone?19:30,phone?15:22,'#33363f');R(sx+1,sy+1,phone?19:30,2,'#575c68');R(sx-3,sy+5,phone?9:12,phone?11:15,'#14161d');R(sx-2,sy+6,phone?7:10,phone?9:13,'#a3243f');R(sx-2,sy+6,phone?7:10,1,'#fff');
+  // tacka z żetonami
+  if(!phone){R(14,yb+12,38,15,'#14161d');['#c22f45','#28497e','#3f7d3a','#1b1d26','#f0b429'].forEach((c,i)=>{for(let j=0;j<4;j++){R(16+i*7,yb+14+j*3,6,2,c);R(18+i*7,yb+14+j*3,2,2,'#fff')}})}
+  paint()}
+function paint(){if(!still||!geo.w)return;const{w,h,yb,cx}=geo;if(bg.width!==w||bg.height!==h){bg.width=w;bg.height=h}
+  g=bg.getContext('2d');g.drawImage(still,0,0);const y=yb,sk='#efbf9a',sd='#cf9871',hr='#8d8f9e',hd='#6c6e7e';
+  E(cx,y-55,6,5,hd);E(cx-1,y-56,4,3,hr);E(cx,y-40,14,13,hd);                      // kok i włosy
+  for(let i=0;i<18;i++){const q=i<4?11+i*2:18+i*.35;R(cx-q,y-18+i,q*2+1,1,'#f1f3f6')}          // koszula
+  for(let i=0;i<18;i++){const q=i<3?7+i:10+i*.2;R(cx-q,y-18+i,q*2+1,1,'#28497e')}
+  for(let i=0;i<9;i++)R(cx-(8-i),y-19+i,(8-i)*2+1,1,'#f1f3f6');R(cx,y-9,1,2,'#ffc933');R(cx,y-5,1,2,'#ffc933');
+  R(cx-4,y-26,9,8,sd);
+  E(cx,y-35,11,12,sk);E(cx+4,y-33,7,9,sk);E(cx-12,y-34,1,2,sd);E(cx+12,y-34,1,2,sd);R(cx-13,y-31,2,2,'#ffc933');R(cx+12,y-31,2,2,'#ffc933');
+  E(cx,y-46,10,4,hr);R(cx-11,y-44,6,3,hr);R(cx+5,y-44,7,3,hr);R(cx-6,y-48,8,1,'#b4b6c4');
+  for(const x of[cx-5,cx+5]){R(x-4,y-38,9,7,'#8e1f3a');R(x-3,y-37,7,5,'#fff');if(face0.blink)R(x-3,y-35,7,1,sd);else{R(x-1,y-36,3,3,'#14161d');R(x-1,y-36,1,1,'#fff')}
+    const b=face0.mood<0?1:0;R(x-3,y-40+b,7,1,hd)}
+  R(cx-1,y-36,2,1,'#8e1f3a');R(cx-1,y-31,2,3,sd);R(cx-9,y-30,3,2,'#e79c84');R(cx+7,y-30,3,2,'#e79c84');
+  if(face0.talk%2)R(cx-2,y-27,5,3,'#8e1f3a');else if(face0.mood<0){R(cx-3,y-26,7,1,'#8e1f3a')}else{R(cx-3,y-27,7,1,'#8e1f3a');R(cx-4,y-28,1,1,'#8e1f3a');R(cx+4,y-28,1,1,'#8e1f3a')}
+  R(cx-7,y-19,6,5,'#c22f45');R(cx+2,y-19,6,5,'#c22f45');R(cx-1,y-18,3,3,'#8e1f3a');    // mucha
+  for(const s of[-1,1]){R(cx+s*21-4,y-2,9,5,'#f1f3f6');R(cx+s*17-4,y,8,4,sk);R(cx+s*17-4,y+3,8,1,sd)}}
+let talkT;
+function say(t,mood=0){$('#bubble').textContent=t;$('#live').textContent=t;face0.mood=mood;face0.talk=calm?0:5;clearInterval(talkT);paint();
+  if(!calm)talkT=setInterval(()=>{if(--face0.talk<=0){face0.talk=0;clearInterval(talkT)}paint()},130)}
+if(!calm)setInterval(()=>{if(document.hidden)return;face0.blink=true;paint();setTimeout(()=>{face0.blink=false;paint()},140)},3700);
+new ResizeObserver(drawStill).observe($('#scene'));
+
+/* ============== trener: uzasadnienia ============== */
+const KN={h:'twarde',s:'miękkie',p:'para'};
+const label=(k,n,up)=>(k==='p'?`para ${n===1?'asów':n+','+n}`:`${KN[k]} ${n}`)+` przeciw ${upN(up)}`;
+function why(cards,up,rules,best,k,n,ev){
+  const v=value(cards),z=up===1?'z asem':'z '+up,db=pc(ev.dealerBust),me=pc(ev.bust),weak=up>=2&&up<=6;
+  if(best==='R')return k==='p'&&n===8?`Rozdzielone ósemki ${z} u krupiera średnio tracą ponad pół stawki. Połowa oddana od razu to mniejsza strata.`:`Ta ręka przegrywa tak często, że oddanie połowy stawki kosztuje mniej niż granie do końca.`;
+  if(best==='P'){
+    if(n===1)return'Razem to słabe 12. Osobno to dwa początki od 11, a co trzecia karta w talii liczy się za 10.';
+    if(n===8)return up>=2&&up<=7?'16 to najgorsza suma w grze. Dwie ręce od ósemki mają dużo lepszy start.':'16 to najgorsza suma w grze. Dwie ręce od ósemki też częściej przegrywają, ale tracą łącznie mniej niż jedno 16.';
+    if(n===9)return`18 wygląda dobrze, ale dwie ręce od dziewiątki zarabiają ${z} u krupiera więcej${weak?`: krupier pada w ${db} rozdań`:''}.`;
+    if(weak)return`Krupier ${z} pada w ${db} rozdań. Para razem jest słaba, a rozdzielona daje dwie stawki wtedy, gdy to on ma kłopot.`;
+    return`Razem to słaba suma ${v.total}. Osobno każda karta daje lepszy początek przeciw ${upN(up)}.`}
+  if(best==='D'){
+    if(v.soft)return`Miękkiej ręki jedna karta nie przebije, a krupier ${z} pada w ${db} rozdań. To chwila, żeby dołożyć żetonów.`;
+    if(v.total>=10)return`Prawie co trzecia karta liczy się za 10, więc z ${v.total} masz sporą szansę na ${v.total+10}. Masz przewagę, podwój stawkę.`;
+    return`Krupier ${z} pada w ${db} rozdań, a ty jedną kartą się nie przebijesz. Mała, ale realna przewaga.`}
+  if(best==='S'){
+    if(k==='p'&&n===10)return'20 przegrywa tylko z 21. Nie rozbijaj wygranej ręki.';
+    if(k==='p'&&n===9)return up===7?'Krupier z 7 najczęściej kończy na 17, a ty masz już 18.':`Dwie ręce od dziewiątki przeciw ${upN(up)} tracą więcej niż spokojne 18.`;
+    if(k==='p'&&n===7)return'Dwie siódemki masz już w ręku, więc w jednej talii o trzecią i o 21 trudno.';
+    if(v.soft)return v.total>=19?`${v.total} to już mocna ręka. Dobieranie częściej ją psuje, niż poprawia.`:`18 wystarcza przeciw ${upN(up)}. Dobieranie średnio pogarsza wynik.`;
+    if(v.total>=17)return`Przy ${v.total} dobranie przebija w ${me} przypadków. Zostań, nawet jeśli krupier wygląda groźnie.`;
+    return`Krupier ${z} pada w ${db} rozdań. Ty, dobierając do ${v.total}, przebijasz w ${me}. Niech ryzykuje on.`}
+  if(v.soft)return v.total===18?`18 to za mało przeciw ${upN(up)}. Jedna karta cię nie przebije, a może poprawić rękę.`:`Miękkiej ręki jedna karta nie przebije, a stanie na ${v.total} wygrywa tylko wtedy, gdy krupier padnie.`;
+  if(v.total<=11)return v.total>=9?`Przebić się nie możesz, więc dobierasz bez ryzyka. Na ruch z podwojeniem przewaga przeciw ${upN(up)} jest za mała.`:'Przebić się nie możesz, więc kolejna karta jest bez ryzyka.';
+  if(v.total===12&&weak)return`Krupier ${z} pada tylko w ${db} rozdań, a ciebie przebija wyłącznie karta za 10 (${me}). Lekko lepiej dobrać.`;
+  return`Krupier ${z} kończy na 17 lub więcej w ${pc(1-ev.dealerBust)} rozdań. Stojąc na ${v.total} wygrywasz tylko, gdy padnie. Dobranie boli, ale traci mniej.`}
+
+/* ============== ocena decyzji ============== */
+let assisted=false,log=[],lastCell=null;
+function judge(cards,up,rules,ok,a){const best=BJ.advise(cards,up,rules,ok),{k,n}=BJ.kind(cards,ok.P);return{best,k,n,up,ok,a,right:a===best,cards:[...cards],rules}}
+function record(j){const s=S.st;if(assisted){s.help++;return save()}
+  const key=j.ins?'ins':`${j.k}${j.n}-${j.up}`,cat=j.ins?'ins':j.k;
+  s.n++;s.ok+=j.right;s.last.push(+j.right);if(s.last.length>50)s.last.shift();
+  const c=s.cat[cat]=s.cat[cat]||[0,0];c[0]++;c[1]+=j.right;
+  const q=s.cells[key]=s.cells[key]||{ok:0,bad:0,ch:{},best:''};q.best=j.best;
+  if(j.right)q.ok++;else{q.bad++;q.ch[j.a]=(q.ch[j.a]||0)+1;if(j.cost>0)s.cost+=j.cost}
+  save()}
+const cellHTML=(a,hit)=>`<div class="cell ${a}${hit?' hit':''}"${hit?' aria-current="true"':''}>${IC[a]}</div>`;
+const allOk=r=>({H:true,S:true,D:true,P:true,R:r.sur});
+function rowCells(k,n,rules,ok){return[2,3,4,5,6,7,8,9,10,1].map(u=>BJ.resolve(BJ.code(rules,k,n,u),ok,rules.das))}
+function feedback(j,mode){
+  lastCell={k:j.k,n:j.n,up:j.up};
+  const ev=BJ.evs(j.cards,j.up,j.rules);
+  const head=mode==='hint'?`<span class="mark hint">?</span><span class="px">${NAME[j.best]}</span>`
+    :j.right?`<span class="mark ok">✓</span><span class="px">Dobrze: ${low(j.best)}</span>`
+    :`<span class="mark no">×</span><span class="px">Błąd. Lepiej: ${low(j.best)}</span>`;
+  const list=['H','S','D','P','R'].filter(a=>j.ok[a]&&ev[a]!==undefined).sort((a,b)=>ev[b]-ev[a]);
+  const close=list[0]!==j.best;
+  let note='';
+  if(mode!=='hint'&&!j.right){const c=ev[j.best]-ev[j.a];note=c>.0005?`Ten błąd kosztuje średnio ${num(c*100,1)} żetonu na każde 100 stawki.`:'Tu oba ruchy dają prawie to samo.'}
+  if(close&&!note)note='Te ruchy są prawie równe. Trzymaj się tabeli, bo uśrednia wszystkie układy kart dla tej sumy.';
+  $('#fb').innerHTML=`<p class="verdict">${head}</p>
+  <p class="dim">${cards2(j.cards)}: ${label(j.k,j.n,j.up)}${mode==='stop'?'. Ruch cofnięty, wybierz jeszcze raz.':''}</p>
+  <p>${why(j.cards,j.up,j.rules,j.best,j.k,j.n,ev)}</p>
+  <div class="strip" role="img" aria-label="Wiersz tabeli strategii dla tej ręki">${[2,3,4,5,6,7,8,9,10,1].map(u=>`<span>${upN(u)}</span>`).join('')}${rowCells(j.k,j.n,j.rules,j.ok).map((a,i)=>cellHTML(a,i===(j.up===1?9:j.up-2))).join('')}</div>
+  <table class="ev"><caption class="dim" style="text-align:left">Średni wynik na 100 żetonów stawki</caption>${list.map(a=>`<tr${a===j.best?' class="best"':''}><td>${NAME[a]}${a===j.a&&mode!=='hint'?' (twój ruch)':''}</td><td>${sgn(ev[a]*100,1)}</td></tr>`).join('')}</table>
+  ${note?`<p>${note}</p>`:''}${logHTML(mode==='hint'?log:log.slice(0,-1))}`;
+  drawTab()}
+const cards2=c=>c.map(x=>rk(x.r)).join('+');
+const logHTML=l=>l.length?`<ul class="log" aria-label="Wcześniejsze decyzje w tym rozdaniu">${l.slice().reverse().map(x=>`<li>${x}</li>`).join('')}</ul>`:'';
+function idleFb(){$('#fb').innerHTML=view==='drill'?'<p>Wybierz ruch dla tej ręki. Od razu zobaczysz, czy zgadza się ze strategią podstawową i dlaczego.</p>'
+  :'<p>Obstaw i zagraj. Po każdej decyzji napiszę, czy była dobra, co było lepsze i ile kosztuje błąd.</p><p class="dim">Decyzje z podpowiedzią albo z otwartą tabelą nie liczą się do skuteczności.</p>'}
+
+function drawTab(){if(!$('#tabD').open)return;const r=view==='table'?game.rules:S.rules,c=here()||lastCell;
+  const row=(k,n,l)=>`<tr><th scope="row">${l}</th>${rowCells(k,n,r,allOk(r)).map((a,i)=>`<td>${cellHTML(a,c&&match(c,k,n)&&i===(c.up===1?9:c.up-2))}</td>`).join('')}</tr>`;
+  const hd=(t)=>`<tr class="sec"><th>${t}</th>${[2,3,4,5,6,7,8,9,10,1].map(u=>`<th scope="col">${upN(u)}</th>`).join('')}</tr>`;
+  $('#tab').innerHTML=`<p class="dim">Kolumny to karta krupiera. ${r.decks} ${r.decks===1?'talia':r.decks<5?'talie':'talii'}, krupier ${r.h17?'dobiera':'stoi'} na miękkim 17.</p><table class="tab">
+  ${hd('Twarde')}${row('h',7,'5–7')}${[8,9,10,11,12,13,14,15,16,17].map(n=>row('h',n,n)).join('')}${row('h',18,'18+')}
+  ${hd('Miękkie')}${[13,14,15,16,17,18,19].map(n=>row('s',n,'A,'+(n-11))).join('')}${row('s',20,'A,9+')}
+  ${hd('Pary')}${[1,10,9,8,7,6,5,4,3,2].map(n=>row('p',n,n===1?'A,A':n+','+n)).join('')}</table>
+  <div class="legend">${['H','S','D','P','R'].filter(a=>a!=='R'||r.sur).map(a=>`<span><i class="ic ${a}" style="font-style:normal">${IC[a]}</i>${low(a)}</span>`).join('')}</div>
+  <p class="dim">Gdy nie wolno podwoić, dobierz. Wyjątek: miękkie 18 i 19, tam pas. Gdy nie wolno poddać${r.h17?', dobierz (przy 17 pas, przy 8,8 rozdziel)':', dobierz'}${r.decks===1?', a 7,7 przeciw 10 zostaw':''}. Ubezpieczenia nie bierz nigdy.</p>`}
+const match=(c,k,n)=>c.k===k&&(c.n===n||(k==='h'&&((n===7&&c.n<8)||(n===18&&c.n>18)))||(k==='s'&&n===20&&c.n>20));
+const here=()=>{if(view==='drill')return drill&&!drill.done?{...BJ.kind(drill.c,true),up:drill.up}:null;
+  return game.phase==='play'?{...BJ.kind(game.h.c,game.legal().P),up:game.up}:null};
+$('#tabD').addEventListener('toggle',()=>{if($('#tabD').open&&here())assisted=true;drawTab()});
+function drawCnt(){$('#cntD').hidden=view!=='table';if(!$('#cntD').open)return;const l=Math.max(.5,Math.round(game.left*2)/2);
+  $('#cnt').innerHTML=`<p>Bieżące liczenie: <b>${sgn(game.rc)}</b><br>Zostało talii: ok. ${num(l,l%1?1:0)}<br>Prawdziwe liczenie: <b>${sgn(game.rc/l,1)}</b></p><p class="dim">Licz w głowie i tylko sprawdzaj. Zasady znajdziesz w zakładce Liczenie.</p>`}
+$('#cntD').addEventListener('toggle',drawCnt);
+$('#stop').checked=S.stop;$('#stop').onchange=e=>{S.stop=e.target.checked;save()};
+
+/* ============== stół ============== */
+let view='table',busy=false,game=new BJ.Game(S.rules,S.bank),pending=false;
+const els=new Map();
+const RES={bj:['Blackjack','w'],win:['Wygrana','w'],push:['Remis','t'],lose:['Przegrana','l'],bust:['Fura','l'],sur:['Poddane','l']};
+const totTxt=v=>v.soft&&v.total<21?`miękkie ${v.total}`:v.total;
+function put(boxEl,cards,hide){const row=document.createElement('div');row.className='cards';
+  cards.forEach((c,i)=>{const hid=hide&&i===1,k=c.id+(hid?'x':'');let e=els.get(k);
+    if(!e){e=cardEl(hid?null:c);if(!(i===1&&els.has(c.id+'x'))){e.classList.add('new');e.style.animationDelay=(fresh++*110)+'ms';setTimeout(()=>e.classList.remove('new'),400+fresh*110)}els.set(k,e)}
+    row.append(e)});boxEl.append(row)}
+let fresh=0;
+function hand(cards,o){const d=document.createElement('div');d.className='hand'+(o.cur?' cur':'')+(o.idle?' idle':'');put(d,cards,o.hide);
+  const t=document.createElement('div');t.className='tag';t.innerHTML=o.tag;d.append(t);
+  if(o.sub){const s=document.createElement('div');s.className='tag';s.innerHTML=o.sub;d.append(s)}return d}
+function render(){
+  fresh=0;const D=$('#dealer'),H=$('#hands');D.replaceChildren();H.replaceChildren();H.classList.remove('many');
+  const r=view==='table'?game.rules:S.rules;
+  $('#print').textContent=`BLACKJACK PŁACI ${r.pay===1.5?'3 DO 2':'6 DO 5'} · KRUPIER ${r.h17?'DOBIERA':'STOI'} NA MIĘKKIM 17`;
+  if(view==='drill'){if(drill){D.append(hand(drill.d,{hide:true,tag:`<b>${upN(drill.up)}</b>`}));H.append(hand(drill.c,{tag:`<b>${totTxt(value(drill.c))}</b>`}))}}
+  else if(game.d.length){const v=value(game.d);
+    D.append(hand(game.d,{hide:game.hole,tag:`<b>${game.hole?upN(game.up):BJ.is21(game.d)?'Blackjack':totTxt(v)}</b>`}));
+    H.classList.toggle('many',game.hands.length>1&&game.phase==='play');
+    game.hands.forEach((h,i)=>{const q=h.res&&RES[h.res];
+      H.append(hand(h.c,{cur:game.phase==='play'&&i===game.cur,idle:i!==game.cur,
+        tag:`<b>${totTxt(value(h.c))}</b>${q?`<b class="${q[1]}">${q[0]}</b>`:''}`,sub:`${h.res?sgn(h.net):'stawka '+num(h.bet)}`}))})}
+  controls();drawTab();drawCnt()}
+function btn(t,f,cls='',dis=false,title=''){const b=document.createElement('button');b.type='button';b.innerHTML=t;b.className=cls;b.disabled=dis;if(title)b.title=title;b.onclick=f;return b}
+const line=(...x)=>{const d=document.createElement('div');d.className='line';d.append(...x);return d};
+const txt=(h,c='money')=>{const s=document.createElement('span');s.className=c;s.innerHTML=h;return s};
+function actions(ok,f){const d=document.createElement('div');d.className='acts';
+  for(const[i,a]of['H','S','D','P','R'].entries()){if(a==='R'&&!S.rules.sur&&!ok.R)continue;
+    const why=ok[a]?`Klawisz ${i+1}`:a==='P'?'Tylko para, najwyżej 4 ręce':a==='D'?'Tylko na dwóch pierwszych kartach i gdy starczy żetonów':'Tylko jako pierwsza decyzja';
+    d.append(btn(`<span class="ic ${a}">${IC[a]}</span>${NAME[a]}`,()=>f(a),'',!ok[a]||busy,why))}return d}
+function controls(){const c=$('#controls'),had=c.contains(document.activeElement);c.replaceChildren();
+  if(view==='drill')drillControls(c);
+  else if(game.phase==='play')c.append(actions(game.legal(),act),line(txt(`Żetony <b>${num(game.bank)}</b>`),btn('Podpowiedź',hint,'sp',busy)));
+  else if(game.phase==='ins')c.append(line(txt(`Krupier pokazuje asa. Ubezpieczyć się za ${num(game.start/2)}?`)),line(btn('Nie ubezpieczam',()=>insure(false),'',busy),btn('Ubezpieczam',()=>insure(true),'',busy||game.bank<game.start/2),btn('Podpowiedź',hint,'sp',busy)));
+  else if(game.phase==='dealer')c.append(line(txt('Gra krupier.')));
+  else if(game.bank<10)c.append(line(txt('Skończyły się żetony. W kasynie to byłby koniec wieczoru.'),btn('Weź nowe 1000',()=>{game.bank=S.bank=1000;S.st.refill++;S.bet=50;save();say('Nowy stos, stare zasady.');render()},'go sp')));
+  else{S.bet=Math.min(S.bet,Math.floor(game.bank/10)*10,500);
+    const chips=[[10,'#28497e'],[50,'#c22f45'],[100,'#1b1d26']].map(([v,q])=>{const b=btn('',()=>{S.bet=Math.min(500,S.bet+v,Math.floor(game.bank/10)*10);save();controls()},'chip',busy||S.bet>=Math.min(500,Math.floor(game.bank/10)*10));b.append(chipEl(q),Object.assign(document.createElement('span'),{textContent:v}));b.setAttribute('aria-label',`Dołóż ${v}`);return b});
+    c.append(line(txt(`Żetony <b>${num(game.bank)}</b>`),txt(`Stawka <b>${num(S.bet)}</b>`),btn('Wyzeruj',()=>{S.bet=0;save();controls()},'quiet')),line(...chips,btn('Rozdaj',deal,'go sp',busy||S.bet<10)))}
+  if(had)c.focus({preventScroll:true})}
+
+async function deal(){if(busy||!['bet','done'].includes(game.phase)||S.bet<10||S.bet>game.bank)return;
+  if(pending){game=new BJ.Game(S.rules,game.bank);pending=false}
+  busy=true;els.clear();log=[];lastCell=null;assisted=false;idleFb();const first=!game.seen.length;game.deal(S.bet);
+  say(game.shuffled&&!first?'Tasuję nowy but. Liczenie od zera.':'Proszę bardzo, karty na stół.');
+  const end=game.phase==='done';if(end){game.phase='dealer';const h=game.hole;game.hole=!BJ.is21(game.d)||h;render();await wait(900);game.hole=false;game.phase='done'}
+  else{warm([...game.h.c],game.up,game.rules);render();await wait(650)}
+  busy=false;after()}
+const warm=(c,u,r)=>setTimeout(()=>BJ.evs(c,u,r),calm?0:300);       // liczy EV z wyprzedzeniem
+function begin(){if(game.phase==='play')warm([...game.h.c],game.up,game.rules);assisted=$('#tabD').open;if(game.phase==='ins')say('Mam asa. Ubezpieczenie?');else if(game.hands.length>1)say(`Ręka ${game.cur+1} z ${game.hands.length}. Co robimy?`)}
+async function after(){
+  if(game.phase==='dealer'){busy=true;render();await wait(700);
+    while(game.dealerStep()){render();await wait(650)}busy=false}
+  if(game.phase==='done'){S.bank=game.bank;S.st.hands++;S.st.net+=game.net;save();render();
+    const n=game.net,h=game.hands,bj=BJ.is21(game.d);
+    say(h.length===1&&h[0].res==='bj'?`Blackjack! ${sgn(n)}.`:bj?`Blackjack u mnie.${game.ins?' Ubezpieczenie wypłacone.':''} ${n?sgn(n)+'.':'Wychodzisz na zero.'}`:h.length===1&&h[0].res==='bust'?`Fura, ${value(h[0].c).total}. ${num(n)}.`:value(game.d).total>21&&n>0?`Przebiłam się. ${sgn(n)}.`:n>0?`Wygrana, ${sgn(n)}.`:n<0?(h[0].sur?`Połowa wraca do ciebie. ${num(n)}.`:`Tym razem kasyno. ${num(n)}.`):'Remis, żetony wracają.',n<0?-1:0)}
+  else{begin();render()}}
+const line1=j=>`${j.right?'✓':'×'} ${j.ins?'ubezpieczenie':cards2(j.cards)+' przeciw '+upN(j.up)}: ${j.ins?(j.a==='Y'?'tak':'nie'):low(j.a)}${j.right?'':' (lepiej '+(j.ins?'nie':low(j.best))+')'}`;
+const NO=['Hmm. Ja bym tak nie grała.','Odważnie, ale nie.','Kasyno dziękuje za ten ruch.'],YES=['Podręcznikowo.','Tak się to gra.','Dobry ruch.','Zgadza się.'];
+function verdict(j,exec){j.cost=j.ins?0:Math.max(0,BJ.evs(j.cards,j.up,j.rules)[j.best]-BJ.evs(j.cards,j.up,j.rules)[j.a]);
+  record(j);log.push(line1(j));const stop=S.stop&&!j.right&&exec;
+  say(j.right?pick(YES):`${stop?'Stop.':pick(NO)} Lepiej: ${j.ins?'bez ubezpieczenia':low(j.best)}.`,j.right?0:-1);
+  if(j.ins)insFb(j.right?'ok':'no',stop);else feedback(j,stop?'stop':'');
+  if(stop)assisted=true;return stop}
+async function act(a){if(busy||game.phase!=='play'||!game.legal()[a])return;
+  const j=judge(game.h.c,game.up,game.rules,game.legal(),a);if(verdict(j,true)){render();return}
+  busy=true;game.act(a);const done=game.phase==='done';
+  if(done){game.phase='dealer';render();await wait(700);game.phase='done'}else{render();await wait(j.right?350:750)}
+  busy=false;const keep=$('#bubble').textContent;
+  if(game.phase==='play'){assisted=$('#tabD').open;if(a==='P'||game.h.c.length===2)begin();else if($('#bubble').textContent===keep){}render()}else after()}
+function insFb(m,stop){const p=16*game.rules.decks/(52*game.rules.decks-1);
+  $('#fb').innerHTML=`<p class="verdict"><span class="mark ${m}">${m==='ok'?'✓':m==='no'?'×':'?'}</span><span class="px">${m==='ok'?'Dobrze: bez ubezpieczenia':m==='no'?'Błąd. Lepiej bez ubezpieczenia':'Nie ubezpieczaj'}</span></p>${stop?'<p class="dim">Ruch cofnięty, wybierz jeszcze raz.</p>':''}
+  <p>To osobny zakład o to, że pod asem leży karta za 10. Płaci 2 do 1, więc musiałby trafiać w 33,3% przypadków, a trafia w ok. ${num(p*100,1)}%. Własny blackjack niczego tu nie zmienia.</p><p class="dim">Wyjątek mają tylko osoby liczące karty: od prawdziwego liczenia +3 ubezpieczenie zaczyna się opłacać.</p>`}
+async function insure(y){if(busy||game.phase!=='ins')return;
+  const j={ins:true,a:y?'Y':'N',best:'N',right:!y,k:'ins',up:1};if(verdict(j,true)){render();return}
+  busy=true;game.insure(y);const done=game.phase==='done';
+  if(done){game.phase='dealer';game.hole=true;render();await wait(800);game.phase='done';game.hole=false}else{render();await wait(700)}
+  busy=false;if(game.phase==='play'){say(`Zajrzałam, nie mam blackjacka.${y?' Ubezpieczenie przepada.':''} Twój ruch.`);assisted=$('#tabD').open;render()}else after()}
+function hint(){if(busy)return;assisted=true;if(view==='table'&&game.phase==='ins'){insFb('hint');say('Ja bym nie brała.');return}
+  const j=view==='drill'?judge(drill.c,drill.up,S.rules,allOk(S.rules),''):judge(game.h.c,game.up,game.rules,game.legal(),'');
+  if(view==='drill')j.ok.P=BJ.isPair(drill.c);
+  feedback(j,'hint');say(`Podpowiem: ${low(j.best)}.`)}
+
+/* ============== trening ============== */
+let drill=null,streak=0;
+const CATS={mix:'Miks trudnych rąk',soft:'Miękkie ręce',pair:'Pary',stiff:'12–16 przeciw 7–A',dbl:'Podwojenia 8–11',err:'Moje błędy'};
+const mk=v=>({r:v===10?pick([10,11,12,13]):v,s:Math.floor(Math.random()*4),id:'d'+Math.random()});
+const ups=[2,3,4,5,6,7,8,9,10,10,1];
+function hard(n){const o=[];for(let a=Math.max(2,n-10);a<=10&&n-a>=2;a++){const b=n-a;if(b<=10&&a!==b)o.push([a,b])}return pick(o)}
+function question(cat){let k,n,up=pick(ups);
+  if(cat==='err'){const q=Object.entries(S.st.cells).filter(([k,c])=>k!=='ins'&&c.bad>0).map(([k,c])=>[k,(c.bad+1)/(c.ok+1)]);
+    if(q.length){let t=Math.random()*q.reduce((a,b)=>a+b[1],0);const e=q.find(x=>(t-=x[1])<=0)||q[0],m=e[0].match(/^(.)(\d+)-(\d+)$/);k=m[1];n=+m[2];up=+m[3]}else cat='mix'}
+  if(cat==='mix')cat=pick(['soft','pair','stiff','stiff','dbl']);
+  if(!k){if(cat==='soft'){k='s';n=13+Math.floor(Math.random()*7)}
+    if(cat==='pair'){k='p';n=pick([1,2,3,4,6,7,8,9,9,10])}
+    if(cat==='stiff'){k='h';n=12+Math.floor(Math.random()*5);up=Math.random()<.75?pick([7,8,9,10,1]):up}
+    if(cat==='dbl'){k='h';n=pick([8,9,10,11])}}
+  let v;if(k==='p')v=[n,n];else if(k==='s')v=n>=21?[1,10]:n<=12?[1,2]:[1,n-11];else v=n>=20?[10,9]:n<=4?[2,3]:hard(n);
+  if(k==='s'&&n>=21)v=[1,9];
+  return{c:BJ.shuffle(v.map(mk),Math.random),up,d:[mk(up),{r:2,s:0,id:'h'+Math.random()}],done:false}}
+function nextQ(){els.clear();drill=question(S.cat);warm(drill.c,drill.up,S.rules);log=[];lastCell=null;assisted=$('#tabD').open;idleFb();say(pick(['Co robisz?','Twoja decyzja.','I teraz?']));render()}
+function answer(a){if(!drill||drill.done)return;const ok={...allOk(S.rules),P:BJ.isPair(drill.c)};if(!ok[a])return;
+  const j=judge(drill.c,drill.up,S.rules,ok,a);drill.done=true;streak=j.right?streak+(assisted?0:1):0;verdict(j,false);render()}
+function drillControls(c){if(!drill)return;
+  const s=document.createElement('select');s.setAttribute('aria-label','Rodzaj rąk');s.style.width='auto';
+  const has=Object.entries(S.st.cells).some(([k,q])=>k!=='ins'&&q.bad);
+  for(const[k,t]of Object.entries(CATS)){const o=new Option(k==='err'&&!has?t+' (jeszcze brak)':t,k);o.disabled=k==='err'&&!has;s.add(o)}
+  s.value=S.cat==='err'&&!has?(S.cat='mix'):S.cat;s.onchange=()=>{S.cat=s.value;save();nextQ()};
+  const n=drill.done?btn('Następna ręka',nextQ,'go sp'):btn('Podpowiedź',hint,'sp');
+  c.append(drill.done?line(txt(`Z rzędu <b>${streak}</b>`),n):actions({...allOk(S.rules),P:BJ.isPair(drill.c)},answer),drill.done?line(s):line(s,txt(`Z rzędu <b>${streak}</b>`),n))}
+
+/* ============== liczenie Hi-Lo ============== */
+let hl={st:'idle'},hlT;
+function countView(){clearTimeout(hlT);const o=(a,v)=>a.map(([k,t])=>`<option value="${k}"${k==v?' selected':''}>${t}</option>`).join('');
+  $('#count').innerHTML=`<div class="two"><div class="show" id="hl"></div><aside class="paper"><h2>Liczenie Hi-Lo</h2>
+  <p>Każda karta, którą widzisz, zmienia licznik:</p><table class="ev"><tr><td>2, 3, 4, 5, 6</td><td>+1</td></tr><tr><td>7, 8, 9</td><td>0</td></tr><tr><td>10, J, Q, K, A</td><td>−1</td></tr></table>
+  <p>Wysoki licznik znaczy, że w bucie zostało dużo dziesiątek i asów, a to pomaga graczowi. Licznik podzielony przez liczbę pozostałych talii to prawdziwe liczenie.</p>
+  <div class="form"><label>Ile kart<select id="hn">${o([[10,'10'],[20,'20'],[40,'40'],[52,'52']],S.hc.n)}</select></label><label>Tempo<select id="hm">${o([[1500,'spokojne'],[900,'średnie'],[500,'szybkie']],S.hc.ms)}</select></label><label>Naraz<select id="hb">${o([[1,'jedna karta'],[2,'dwie karty']],S.hc.by)}</select></label></div>
+  <p class="dim">Zaliczone serie: ${S.st.hl.ok} z ${S.st.hl.n}. Samo liczenie nie daje wygranej: przewaga jest mała, a kasyna mogą liczących wyprosić.</p></aside></div>`;
+  for(const[i,k]of[['hn','n'],['hm','ms'],['hb','by']])$('#'+i).onchange=e=>{S.hc[k]=+e.target.value;save()};
+  hl={st:'idle'};hlDraw()}
+function hlDraw(){const b=$('#hl');b.replaceChildren();
+  const p=(t)=>{const e=document.createElement('p');e.innerHTML=t;b.append(e);return e};
+  const ask=(f)=>{const d=document.createElement('div');d.className='step';const i=Object.assign(document.createElement('input'),{type:'number',value:0,step:'any'});i.setAttribute('aria-label','Twoja odpowiedź');
+    d.append(btn('−',()=>i.value=+i.value-1),i,btn('+',()=>i.value=+i.value+1));b.append(d,btn('Sprawdź',()=>f(+i.value),'go'));i.onkeydown=e=>{if(e.key==='Enter')f(+i.value)};i.focus({preventScroll:true});i.select()};
+  if(hl.st==='idle'){p('Pokażę serię kart. Licz w głowie i na końcu podaj wynik.');b.append(btn('Start',hlStart,'go'))}
+  if(hl.st==='run'){const d=document.createElement('div');d.className='pair';hl.c.slice(hl.i,hl.i+hl.by).forEach(c=>d.append(cardEl(c)));b.append(d);p(`${Math.min(hl.i+hl.by,hl.c.length)} z ${hl.c.length}`);b.append(btn('Przerwij',countView,'quiet'))}
+  if(hl.st==='rc'){p('Ile wynosi bieżące liczenie?');ask(v=>{hl.a=v;hl.ok=v===hl.rc;S.st.hl.n++;S.st.hl.ok+=hl.ok;save();hl.st='tc';hlDraw()})}
+  if(hl.st==='tc'){p(`${hl.ok?'Dobrze':'Nie tym razem'}: bieżące liczenie to ${sgn(hl.rc)}${hl.ok?'':`, twoja odpowiedź ${sgn(hl.a)}`}.`);p(`W bucie ${hl.l===1?'została 1 talia':hl.l<1?'zostało pół talii':`zostało talii: ${num(hl.l,hl.l%1?1:0)}`}. Jakie jest prawdziwe liczenie?`);ask(v=>{hl.b=v;hl.st='end';hlDraw()})}
+  if(hl.st==='end'){const t=hl.rc/hl.l,ok=Math.abs(hl.b-t)<=.5;p(`${ok?'Dobrze':'Nie'}: ${sgn(hl.rc)} przez ${num(hl.l,hl.l%1?1:0)} daje ${sgn(t,1)}.`);
+    let r=0;const e=p('Przebieg: '+hl.c.map(c=>{r+=BJ.hilo(c);return`${rk(c.r)}(${sgn(r)})`}).join(' '));e.style.cssText='font-size:19px;max-width:560px';b.append(btn('Jeszcze raz',hlStart,'go'))}}
+function hlStart(){const d=S.rules.decks,c=BJ.shuffle(BJ.deck(d),Math.random).slice(0,S.hc.n);
+  hl={st:'run',c,i:0,by:S.hc.by,rc:c.reduce((a,x)=>a+BJ.hilo(x),0),l:d===1?.5:1+Math.floor(Math.random()*(d-1)*2)/2};hlDraw();
+  const tick=()=>{hl.i+=hl.by;if(hl.i>=hl.c.length)hl.st='rc';else hlT=setTimeout(tick,S.hc.ms*(hl.by===2?1.5:1));hlDraw()};hlT=setTimeout(tick,S.hc.ms*(hl.by===2?1.5:1))}
+
+/* ============== wyniki ============== */
+function statsView(ask){const s=S.st,p=s.n?s.ok/s.n:0,l=s.last.length?s.last.reduce((a,b)=>a+b,0)/s.last.length:0;
+  const er=Object.entries(s.cells).filter(([,c])=>c.bad).sort((a,b)=>b[1].bad-a[1].bad||a[1].ok-b[1].ok).slice(0,8);
+  const cn={h:'Twarde ręce',s:'Miękkie ręce',p:'Pary',ins:'Ubezpieczenie'};
+  $('#stats').innerHTML=s.n||s.hands||s.help||s.hl.n?`<div class="cols"><div class="paper"><h2>Skuteczność</h2><p class="px big">${s.n?pc(p):'–'}</p><p>${num(s.ok)} z ${num(s.n)} decyzji zgodnych ze strategią podstawową.</p>
+  <div class="nums"><div><span class="px">${s.n?pc(l):'–'}</span>ostatnie ${s.last.length||50}</div><div><span class="px">${num(s.help)}</span>z pomocą, poza statystyką</div><div><span class="px">${num(s.cost*100,0)}</span>żetonów kosztują twoje błędy przy stałej stawce 100</div></div>
+  <h3>Według rodzaju ręki</h3><div class="bars">${Object.entries(cn).filter(([k])=>s.cat[k]).map(([k,t])=>{const[c,o]=s.cat[k];return`<span>${t}</span><i><u style="width:${o/c*100}%"></u></i><span>${pc(o/c)} z ${c}</span>`}).join('')||'<span>Jeszcze brak decyzji.</span>'}</div>
+  <h3>Przy stole</h3><p>Rozdania: ${num(s.hands)}. Bilans: ${sgn(s.net)} żetonów. Dobrany stos: ${s.refill}×.</p><p class="dim">Bilans z kilkuset rozdań to głównie szczęście. O tym, czy grasz lepiej, mówi skuteczność.</p>
+  <p id="rs"></p></div>
+  <div class="paper"><h2>Najczęstsze błędy</h2>${er.length?`<ul class="errs">${er.map(([k,c])=>{const m=k.match(/^(.)(\d+)-(\d+)$/),t=m?label(m[1],+m[2],+m[3]):'ubezpieczenie';return`<li><span>${t[0].toUpperCase()+t.slice(1)}</span><span>błędy: ${c.bad} z ${c.bad+c.ok}</span><small>Zagrane: ${k==='ins'?'ubezpieczenie':Object.entries(c.ch).map(([a,n])=>low(a)+' '+n+'×').join(', ')}. Lepiej: ${k==='ins'?'nie brać':low(c.best)}.</small></li>`}).join('')}</ul>`:'<p>Na razie czysto.</p>'}<p id="te"></p></div></div>`
+  :'<div class="paper"><h2>Tu pojawi się twoja skuteczność</h2><p>Zagraj kilka rąk przy stole albo w treningu. Zapiszę procent dobrych decyzji i najczęstsze błędy, także na następną wizytę.</p></div>';
+  if($('#te')&&er.some(([k])=>k!=='ins'))$('#te').append(btn('Poćwicz swoje błędy',()=>{S.cat='err';save();go('drill',true)},'go'));
+  if($('#rs'))$('#rs').append(...(ask?['Skasować całą statystykę? ',btn('Skasuj',()=>{S.st=blank();save();statsView()}),' ',btn('Zostaw',()=>statsView(),'quiet')]:[btn('Wyzeruj statystyki',()=>statsView(true),'quiet')]))}
+
+/* ============== zasady ============== */
+function rulesView(){const r=S.rules,sel=(id,l,a,v)=>`<label>${l}<select id="${id}">${a.map(([k,t])=>`<option value="${k}"${k==v?' selected':''}>${t}</option>`).join('')}</select></label>`,e=BJ.edge(r);
+  $('#rules').innerHTML=`<div class="cols"><div class="paper"><h2>Zasady stołu</h2><p>Porady, tabela i trening zawsze pasują do tych ustawień.</p><div class="form">
+  ${sel('r-decks','Liczba talii',[[1,'1'],[2,'2'],[4,'4'],[6,'6'],[8,'8']],r.decks)}
+  ${sel('r-h17','Krupier na miękkim 17',[[0,'stoi'],[1,'dobiera']],+r.h17)}
+  ${sel('r-das','Podwojenie po rozdzieleniu',[[1,'wolno'],[0,'nie wolno']],+r.das)}
+  ${sel('r-sur','Poddanie',[[1,'wolno'],[0,'nie wolno']],+r.sur)}
+  ${sel('r-pay','Wypłata za blackjacka',[[1.5,'3 do 2'],[1.2,'6 do 5']],r.pay)}</div>
+  ${pending?'<p>Zmiana zadziała od następnego rozdania.</p>':''}
+  <h3>Przewaga kasyna na tych zasadach</h3><p class="px" style="font-size:40px">${e<.05?'blisko 0%':'ok. '+num(e,1)+'%'}</p>
+  <p>${e<.05?'Tak hojny stół to w praktyce rzadkość. Przy zwykłych zasadach kasyno ma przewagę także nad graczem bezbłędnym.':`Tyle średnio tracisz z każdej stawki, <em>grając bezbłędnie</em>: ok. ${num(e*10)} żetonów na 1000 postawionych. Strategia podstawowa zmniejsza przewagę kasyna, ale jej nie usuwa.`}${r.pay<1.5?' Sama wypłata 6 do 5 kosztuje cię ok. 1,4 punktu procentowego. Szukaj stołu z 3 do 2.':''}</p>
+  <p class="dim">Liczba jest przybliżona. Tabele strategii i wpływ zasad pochodzą z serwisu Wizard of Odds.</p></div>
+  <div class="paper"><h2>Jak się gra</h2>
+  <p>Grasz tylko przeciw krupierowi. Wygrywa ręka bliższa 21, ale kto przekroczy 21, ma furę i przegrywa. Figury liczą się za 10, as za 1 albo 11.</p>
+  <p><b>Miękka ręka</b> ma asa liczonego za 11, na przykład A+6. Jedna karta jej nie przebije. <b>Twarda</b> takiego asa nie ma.</p>
+  <h3>Ruchy</h3><table class="ev">${[['H','bierzesz kartę'],['S','zostajesz z tym, co masz'],['D','druga stawka i dokładnie jedna karta'],['P','para staje się dwiema rękami, każda ze swoją stawką'],['R','oddajesz pół stawki i kończysz rękę']].map(([a,t],i)=>`<tr><td style="width:128px;text-align:left"><span class="ic ${a}">${IC[a]}</span> ${NAME[a]}</td><td style="text-align:left">${t}</td></tr>`).join('')}</table>
+  <h3>Przy tym stole</h3><p>Krupier z asem lub dziesiątką sprawdza blackjacka, zanim zagrasz. Podwoić można dowolne dwie karty. Rozdzielać można do czterech rąk, a asy raz, z jedną kartą na każdego. Stawki od 10 do 500.</p>
+  <p class="dim">Na klawiaturze: 1–5 to ruchy od Dobierz do Poddaj, H podpowiedź, Enter rozdaje.</p></div></div>`;
+  for(const k of['decks','h17','das','sur','pay'])$('#r-'+k).onchange=x=>{const v=+x.target.value;S.rules={...S.rules,[k]:k==='decks'||k==='pay'?v:!!v};save();
+    if(['bet','done'].includes(game.phase)&&!busy){game=new BJ.Game(S.rules,game.bank);pending=false;els.clear();log=[]}else pending=true;
+    drill=null;lastCell=null;rulesView();$('#r-'+k).focus()}}
+
+/* ============== nawigacja ============== */
+function go(v,force){if(view==='table'&&v!=='table'&&busy)return;clearTimeout(hlT);view=v;const pl=v==='table'||v==='drill';
+  $('#play').hidden=!pl;for(const x of['count','stats','rules'])$('#'+x).hidden=x!==v;
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  els.clear();
+  if(v==='drill'){if(!drill||force||drill.done)nextQ();else{lastCell=null;idleFb();say('Co robisz?');render()}}
+  if(v==='table'){lastCell=null;idleFb();assisted=$('#tabD').open||(assisted&&game.phase==='play');say(game.phase==='play'?'Wracamy do gry. Twój ruch.':game.phase==='ins'?'Mam asa. Ubezpieczenie?':S.st.hands?'Miło cię znów widzieć. Obstawiamy?':'Dobry wieczór, jestem Halina. Obstawiamy?');render()}
+  if(v==='count')countView();if(v==='stats')statsView();if(v==='rules')rulesView();
+  if(pl)drawStill()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||/INPUT|SELECT/.test(e.target.tagName)||(view!=='table'&&view!=='drill'))return;
+  const a='HSDPR'[+e.key-1];if(a){view==='drill'?answer(a):act(a)}
+  else if(e.key==='h'||e.key==='H'){if(view==='drill'?!drill.done:['play','ins'].includes(game.phase))hint()}
+  else if(e.key==='Enter'&&!/BUTTON|SUMMARY/.test(e.target.tagName)){if(view==='drill'){if(drill.done)nextQ()}else deal()}});
+go('table');
+window.__stolik={get game(){return game},get S(){return S},get busy(){return busy}};
+}
+</script>
+</body>
+</html>
